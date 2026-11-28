@@ -194,6 +194,7 @@
     }
 
     function fillTable(top, lim) {
+      if (!table) return;
       clear(table);
       [
         ["CO₂ max (perfect combustion)", top[1].toFixed(2) + " %"],
@@ -232,6 +233,7 @@
 
       var d = describe(x, y);
       var coords = "O₂ " + x.toFixed(1) + " %  ·  CO₂ " + y.toFixed(1) + " %";
+      if (!tip) return;
       clear(tip);
       var strong = document.createElement("strong");
       strong.textContent = d.head;

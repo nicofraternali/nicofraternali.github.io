@@ -37,6 +37,9 @@
     var cy = H * 0.42;
     var k = H * 0.115; // Earth radius on screen, px
 
+    // Camera, kept on the element so a resize redraw keeps the user's view.
+    var view = svg._view || (svg._view = { az: AZIMUTH, el: ELEVATION });
+
     // Altitude is drawn on a square-root scale so low orbits (400 km) and
     // geostationary ones (36 000 km) fit in the same strip; then the point
     // is rotated into the camera frame. D > 0 is the near side of the Earth.
@@ -46,12 +49,12 @@
       var x = v.x * f;
       var y = v.y * f;
       var z = v.z * f;
-      var x1 = x * Math.cos(AZIMUTH) - y * Math.sin(AZIMUTH);
-      var y1 = x * Math.sin(AZIMUTH) + y * Math.cos(AZIMUTH);
+      var x1 = x * Math.cos(view.az) - y * Math.sin(view.az);
+      var y1 = x * Math.sin(view.az) + y * Math.cos(view.az);
       return {
         X: cx + x1,
-        Y: cy - (z * Math.cos(ELEVATION) - y1 * Math.sin(ELEVATION)),
-        D: y1 * Math.cos(ELEVATION) + z * Math.sin(ELEVATION)
+        Y: cy - (z * Math.cos(view.el) - y1 * Math.sin(view.el)),
+        D: y1 * Math.cos(view.el) + z * Math.sin(view.el)
       };
     }
 
@@ -59,79 +62,68 @@
       return p.D < 0 && Math.hypot(p.X - cx, p.Y - cy) < k * 1.02;
     }
 
+    function sphere(lon, lat) {
+      return { x: RE * Math.cos(lat) * Math.cos(lon), y: RE * Math.cos(lat) * Math.sin(lon), z: RE * Math.sin(lat) };
+    }
+
     var seed = svg.getAttribute("data-seed") || "/";
     var lit = seed === "/" ? 0 : hash(seed) % sats.length;
+
+    // Inertial positions are computed once; dragging only re-projects them.
+    // One full revolution of each orbit from now.
+    var now = Date.now();
+    var tracks = sats.map(function (sat) {
+      var period = (2 * Math.PI) / sat.rec.no; // minutes
+      var pts = [];
+      for (var s = 0; s <= 200; s++) {
+        var pv = satellite.propagate(sat.rec, new Date(now + (s / 200) * period * 60000));
+        if (pv.position) pts.push(pv.position);
+      }
+      return pts;
+    });
+    var parallels = [];
+    for (var lat = -60; lat <= 60; lat += 30) {
+      var ring = [];
+      for (var lon = 0; lon <= 360; lon += 6) ring.push(sphere((lon * Math.PI) / 180, (lat * Math.PI) / 180));
+      parallels.push(ring);
+    }
+    // Coastlines, turned by sidereal time so they face the satellites as
+    // they really are right now.
+    var coasts = [];
+    if (window.COASTLINES) {
+      var gmst = satellite.gstime(new Date(now));
+      coasts = window.COASTLINES.map(function (pts) {
+        var out = [];
+        for (var i = 0; i < pts.length; i += 2) out.push(sphere((pts[i] * Math.PI) / 180 + gmst, (pts[i + 1] * Math.PI) / 180));
+        return out;
+      });
+    }
 
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     svg.textContent = "";
     var behind = el("g", {});
+    var globe = el("g", {});
     var front = el("g", {});
-    svg.appendChild(behind);
-
-    // One full revolution of each orbit from now, split into the parts
-    // hidden behind the Earth and the parts in front of it.
-    var now = Date.now();
-    sats.forEach(function (sat, n) {
-      var period = (2 * Math.PI) / sat.rec.no; // minutes
-      var back = "";
-      var fore = "";
-      var prev = null;
-      for (var s = 0; s <= 200; s++) {
-        var pv = satellite.propagate(sat.rec, new Date(now + (s / 200) * period * 60000));
-        if (!pv.position) continue;
-        var p = project(pv.position);
-        if (prev) {
-          var seg = "M" + prev.X.toFixed(1) + " " + prev.Y.toFixed(1) + "L" + p.X.toFixed(1) + " " + p.Y.toFixed(1);
-          if (hidden(p)) back += seg;
-          else fore += seg;
-        }
-        prev = p;
-      }
-      var style = {
-        fill: "none",
-        stroke: n === lit ? accent : text,
-        "stroke-opacity": n === lit ? 0.6 : 0.13,
-        "stroke-width": 1
-      };
-      behind.appendChild(el("path", Object.assign({ d: back }, style)));
-      front.appendChild(el("path", Object.assign({ d: fore }, style)));
-    });
-
-    // The Earth, with a few parallels on its visible face.
-    svg.appendChild(el("circle", { cx: cx, cy: cy, r: k, fill: bg, stroke: text, "stroke-opacity": 0.35 }));
-    for (var lat = -60; lat <= 60; lat += 30) {
-      var d = "";
-      for (var lon = 0; lon <= 360; lon += 6) {
-        var a = (lon * Math.PI) / 180;
-        var b = (lat * Math.PI) / 180;
-        var q = project({ x: RE * Math.cos(b) * Math.cos(a), y: RE * Math.cos(b) * Math.sin(a), z: RE * Math.sin(b) });
-        if (q.D >= 0) d += (d ? "L" : "M") + q.X.toFixed(1) + " " + q.Y.toFixed(1);
-      }
-      if (d) svg.appendChild(el("path", { d: d, fill: "none", stroke: text, "stroke-opacity": 0.08 }));
-    }
-
-    // Coastlines, turned by sidereal time so they face the satellites as
-    // they really are right now. Only the visible hemisphere is drawn.
-    if (window.COASTLINES) {
-      var gmst = satellite.gstime(new Date(now));
-      var coast = "";
-      window.COASTLINES.forEach(function (pts) {
-        var pen = false;
-        for (var i = 0; i < pts.length; i += 2) {
-          var a = (pts[i] * Math.PI) / 180 + gmst;
-          var b = (pts[i + 1] * Math.PI) / 180;
-          var q = project({ x: RE * Math.cos(b) * Math.cos(a), y: RE * Math.cos(b) * Math.sin(a), z: RE * Math.sin(b) });
-          if (q.D < 0) { pen = false; continue; }
-          coast += (pen ? "L" : "M") + q.X.toFixed(1) + " " + q.Y.toFixed(1);
-          pen = true;
-        }
-      });
-      svg.appendChild(el("path", { d: coast, fill: "none", stroke: text, "stroke-opacity": 0.5, "stroke-width": 0.9, "stroke-linejoin": "round" }));
-    }
-    svg.appendChild(front);
-
     var body = el("circle", { r: 2.8, fill: accent });
+    svg.appendChild(behind);
+    svg.appendChild(el("circle", { cx: cx, cy: cy, r: k, fill: bg, stroke: text, "stroke-opacity": 0.35 }));
+    svg.appendChild(globe);
+    svg.appendChild(front);
     svg.appendChild(body);
+
+    // Polyline on the visible face; the pen lifts wherever it goes behind.
+    function surfacePath(pts) {
+      var d = "";
+      var pen = false;
+      for (var i = 0; i < pts.length; i++) {
+        var q = project(pts[i]);
+        if (q.D < 0) { pen = false; continue; }
+        d += (pen ? "L" : "M") + q.X.toFixed(1) + " " + q.Y.toFixed(1);
+        pen = true;
+      }
+      return d;
+    }
+
     var label = document.querySelector(".orbit-elements");
     var sat = sats[lit];
 
@@ -146,18 +138,86 @@
       if (!label) return;
       var geo = satellite.eciToGeodetic(pv.position, satellite.gstime(date));
       var v = pv.velocity;
-      var lat = satellite.degreesLat(geo.latitude);
-      var lon = satellite.degreesLong(geo.longitude);
+      var la = satellite.degreesLat(geo.latitude);
+      var lo = satellite.degreesLong(geo.longitude);
       label.textContent =
         sat.name.toLowerCase() +
         " · " + Math.round(geo.height).toLocaleString("en") + " km" +
         " · " + Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z).toFixed(2) + " km/s" +
-        " · " + Math.abs(lat).toFixed(1) + "°" + (lat < 0 ? "S" : "N") +
-        " " + Math.abs(lon).toFixed(1) + "°" + (lon < 0 ? "W" : "E");
+        " · " + Math.abs(la).toFixed(1) + "°" + (la < 0 ? "S" : "N") +
+        " " + Math.abs(lo).toFixed(1) + "°" + (lo < 0 ? "W" : "E");
+    }
+
+    function render() {
+      behind.textContent = "";
+      globe.textContent = "";
+      front.textContent = "";
+
+      // Orbits, split into the parts hidden behind the Earth and the parts in front.
+      tracks.forEach(function (pts, n) {
+        var back = "";
+        var fore = "";
+        var prev = null;
+        pts.forEach(function (v) {
+          var p = project(v);
+          if (prev) {
+            var seg = "M" + prev.X.toFixed(1) + " " + prev.Y.toFixed(1) + "L" + p.X.toFixed(1) + " " + p.Y.toFixed(1);
+            if (hidden(p)) back += seg;
+            else fore += seg;
+          }
+          prev = p;
+        });
+        var style = {
+          fill: "none",
+          stroke: n === lit ? accent : text,
+          "stroke-opacity": n === lit ? 0.6 : 0.13,
+          "stroke-width": 1
+        };
+        behind.appendChild(el("path", Object.assign({ d: back }, style)));
+        front.appendChild(el("path", Object.assign({ d: fore }, style)));
+      });
+
+      var grid = parallels.map(surfacePath).join("");
+      if (grid) globe.appendChild(el("path", { d: grid, fill: "none", stroke: text, "stroke-opacity": 0.08 }));
+      var coast = coasts.map(surfacePath).join("");
+      if (coast) globe.appendChild(el("path", { d: coast, fill: "none", stroke: text, "stroke-opacity": 0.5, "stroke-width": 0.9, "stroke-linejoin": "round" }));
+      tick();
+    }
+
+    render();
+    svg._render = render;
+
+    // Drag to turn the Earth: sideways spins it about its axis, up and down
+    // tilts the camera. Double-click goes back to the default view.
+    if (!svg._dragBound) {
+      svg._dragBound = true;
+      var drag = null;
+      var frame = 0;
+      svg.addEventListener("pointerdown", function (ev) {
+        drag = { x: ev.clientX, y: ev.clientY, az: svg._view.az, el: svg._view.el };
+        svg.setPointerCapture(ev.pointerId);
+        svg.classList.add("dragging");
+      });
+      svg.addEventListener("pointermove", function (ev) {
+        if (!drag) return;
+        svg._view.az = drag.az + (ev.clientX - drag.x) * 0.008;
+        svg._view.el = Math.max(-1.3, Math.min(1.3, drag.el + (ev.clientY - drag.y) * 0.008));
+        if (!frame) frame = requestAnimationFrame(function () { frame = 0; svg._render(); });
+      });
+      var end = function () {
+        drag = null;
+        svg.classList.remove("dragging");
+      };
+      svg.addEventListener("pointerup", end);
+      svg.addEventListener("pointercancel", end);
+      svg.addEventListener("dblclick", function () {
+        svg._view.az = AZIMUTH;
+        svg._view.el = ELEVATION;
+        svg._render();
+      });
     }
 
     // Update once per second, only while the footer is on screen.
-    tick();
     if (svg._observer) svg._observer.disconnect();
     clearInterval(svg._timer);
     svg._observer = new IntersectionObserver(function (entries) {
