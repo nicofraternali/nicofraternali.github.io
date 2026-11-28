@@ -1,6 +1,8 @@
 # Top navigation. Sections are added here as they come online.
 - title: log
   url: /archive/
+- title: lab
+  url: /lab/
 - title: coalescence
   url: /coalescence/
 - title: about

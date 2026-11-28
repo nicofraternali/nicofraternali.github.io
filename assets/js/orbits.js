@@ -109,6 +109,25 @@
       }
       if (d) svg.appendChild(el("path", { d: d, fill: "none", stroke: text, "stroke-opacity": 0.08 }));
     }
+
+    // Coastlines, turned by sidereal time so they face the satellites as
+    // they really are right now. Only the visible hemisphere is drawn.
+    if (window.COASTLINES) {
+      var gmst = satellite.gstime(new Date(now));
+      var coast = "";
+      window.COASTLINES.forEach(function (pts) {
+        var pen = false;
+        for (var i = 0; i < pts.length; i += 2) {
+          var a = (pts[i] * Math.PI) / 180 + gmst;
+          var b = (pts[i + 1] * Math.PI) / 180;
+          var q = project({ x: RE * Math.cos(b) * Math.cos(a), y: RE * Math.cos(b) * Math.sin(a), z: RE * Math.sin(b) });
+          if (q.D < 0) { pen = false; continue; }
+          coast += (pen ? "L" : "M") + q.X.toFixed(1) + " " + q.Y.toFixed(1);
+          pen = true;
+        }
+      });
+      svg.appendChild(el("path", { d: coast, fill: "none", stroke: text, "stroke-opacity": 0.3, "stroke-width": 0.8, "stroke-linejoin": "round" }));
+    }
     svg.appendChild(front);
 
     var body = el("circle", { r: 2.8, fill: accent });

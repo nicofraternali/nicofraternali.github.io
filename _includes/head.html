@@ -10,9 +10,11 @@
   <link rel="icon" href="{{ '/favicon.svg' | relative_url }}" type="image/svg+xml" />
   <link rel="preload" href="{{ '/assets/fonts/ibm-plex-mono-latin-400-normal.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="{{ '/assets/css/main.css' | relative_url }}" />
-  {%- if page.layout == 'post' and page.math != false %}
+  {%- if page.layout == 'post' or page.layout == 'project' %}{%- unless page.math == false %}
   <link rel="stylesheet" href="{{ '/assets/vendor/katex/katex.min.css' | relative_url }}" />
+  {%- endunless %}
   {%- endif %}
   <script src="{{ '/assets/vendor/satellite/satellite.min.js' | relative_url }}" defer></script>
+  <script src="{{ '/assets/js/coastlines.js' | relative_url }}" defer></script>
   <script src="{{ '/assets/js/orbits.js' | relative_url }}" defer></script>
 </head>

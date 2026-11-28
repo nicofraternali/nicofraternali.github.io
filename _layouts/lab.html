@@ -1,0 +1,17 @@
+---
+layout: default
+---
+<h1>{{ page.title | downcase }}</h1>
+{{ content }}
+{%- assign projects = site.lab | sort: 'date' | reverse %}
+<ul class="lab-list">
+  {%- for p in projects %}
+  <li>
+    <a href="{{ p.url | relative_url }}">{{ p.title | downcase }}</a>
+    <span class="meta">{{ p.date | date: '%Y-%m-%d' }}</span>
+    {%- if p.description %}
+    <p>{{ p.description }}</p>
+    {%- endif %}
+  </li>
+  {%- endfor %}
+</ul>
