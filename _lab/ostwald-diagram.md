@@ -110,11 +110,11 @@ $$
 Now every concentration is just moles over $$V_{flg}$$, and the factors of four cancel. Oxygen on the horizontal axis, carbon dioxide on the vertical one, and carbon monoxide as a third quantity
 
 $$
-x_{O_2} = \frac{100\left(B(n-1) + 2b\right)}{A + 2b + n V_{air}}
-\qquad
-y_{CO_2} = \frac{400\,(m-b)}{A + 2b + n V_{air}}
-\qquad
-z_{CO} = \frac{400\, b}{A + 2b + n V_{air}}
+\begin{aligned}
+x_{O_2} &= \frac{100\left(B(n-1) + 2b\right)}{A + 2b + n V_{air}} \[4pt]
+y_{CO_2} &= \frac{400\,(m-b)}{A + 2b + n V_{air}} \[4pt]
+z_{CO} &= \frac{400\, b}{A + 2b + n V_{air}}
+\end{aligned}
 $$
 
 For a given fuel ($$A$$, $$B$$, $$m$$ fixed) these depend only on two things, the air ratio $$n$$ and the unburnt carbon $$b$$. Two unknowns, two measurements: that is why the analyser's two numbers are enough.
@@ -146,24 +146,40 @@ The top side, from perfect combustion to pure air, is complete combustion with m
 Pick a fuel, then move over the diagram (or tap it). The readout solves the three balances backwards, from $$(x, y)$$ to $$n$$, $$b$$ and $$z$$: the equations above are linear in $$V_{flg}$$, $$b$$ and $$n$$ once $$x$$ and $$y$$ are fixed, so it is a 3×3 linear system.
 
 <figure class="ostwald" data-fuel="coal">
-  <div class="ostwald-fuel">
-    <button type="button" data-preset="methane">methane</button>
-    <button type="button" data-preset="diesel">diesel</button>
-    <button type="button" data-preset="coal">coal</button>
-    <button type="button" data-preset="wood">dry wood</button>
-    <span>wt %</span>
-    <label>C <input type="number" data-el="C" min="0" max="100" step="0.1"></label>
-    <label>H <input type="number" data-el="H" min="0" max="100" step="0.1"></label>
-    <label>S <input type="number" data-el="S" min="0" max="100" step="0.1"></label>
-    <label>O <input type="number" data-el="O" min="0" max="100" step="0.1"></label>
-    <label>N <input type="number" data-el="N" min="0" max="100" step="0.1"></label>
+  <div class="ostwald-fuel" role="group" aria-label="Fuel">
+    <span class="ostwald-presets">
+      <button type="button" data-preset="methane">methane</button>
+      <button type="button" data-preset="diesel">diesel</button>
+      <button type="button" data-preset="coal">coal</button>
+      <button type="button" data-preset="wood">dry wood</button>
+    </span>
+    <span class="ostwald-inputs">
+      <label>C <input type="number" inputmode="decimal" data-el="C" min="0" max="100" step="0.1"></label>
+      <label>H <input type="number" inputmode="decimal" data-el="H" min="0" max="100" step="0.1"></label>
+      <label>S <input type="number" inputmode="decimal" data-el="S" min="0" max="100" step="0.1"></label>
+      <label>O <input type="number" inputmode="decimal" data-el="O" min="0" max="100" step="0.1"></label>
+      <label>N <input type="number" inputmode="decimal" data-el="N" min="0" max="100" step="0.1"></label>
+      <span class="muted">wt %</span>
+    </span>
   </div>
-  <svg viewBox="0 0 600 600" role="img" aria-label="Ostwald diagram: CO2 against O2 in dry flue gas, with lines of constant excess air and constant CO"></svg>
-  <p class="ostwald-readout" aria-live="polite"></p>
-  <p class="ostwald-specs"></p>
-  <figcaption>Ostwald diagram. Amber: complete combustion. White: stoichiometric air. Grey: constant excess air, in %. Dashed: constant CO, in vol %.</figcaption>
+  <ul class="ostwald-legend">
+    <li><i class="k-complete"></i>complete combustion</li>
+    <li><i class="k-stoich"></i>stoichiometric air</li>
+    <li><i class="k-excess"></i>excess air, %</li>
+    <li><i class="k-co"></i>CO, vol %</li>
+  </ul>
+  <div class="ostwald-plot">
+    <svg viewBox="0 0 600 600" role="img" aria-label="Ostwald diagram: CO2 against O2 in dry flue gas, with lines of constant excess air and constant CO. Move the pointer, or focus it and use the arrow keys, to read a point."></svg>
+    <div class="ostwald-tip" aria-hidden="true"></div>
+  </div>
+  <p class="ostwald-live visually-hidden" aria-live="polite"></p>
+  <details class="ostwald-table">
+    <summary>values for this fuel</summary>
+    <table><tbody></tbody></table>
+  </details>
+  <figcaption>Ostwald diagram for the selected fuel. Move over the plot (or tap, or focus it and use the arrow keys) to read air ratio, excess air and CO at any point.</figcaption>
 </figure>
-<script src="/assets/js/ostwald.js" defer></script>
+<script src="{{ '/assets/js/ostwald.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
 
 A few things fall out of playing with it.
 
@@ -171,8 +187,8 @@ Methane tops out at about 11.7 % $$CO_2$$, diesel at 15.4 %, coal and wood aroun
 
 The same $$O_2$$ reading can mean very different things. At 4 % oxygen a coal burner could be running clean with about 20 % excess air, or with less air and a lot of $$CO$$: only the $$CO_2$$ reading tells them apart, which is exactly why you need both numbers.
 
-A point above the amber line is impossible for that fuel: you cannot have more $$CO_2$$ than complete combustion gives. If the analyser says so, either it needs calibrating or the fuel is not what you think it is. That cross-check is probably the most useful thing the diagram does in practice.
+A point above the complete-combustion line is impossible for that fuel: you cannot have more $$CO_2$$ than complete combustion gives. If the analyser says so, either it needs calibrating or the fuel is not what you think it is. That cross-check is probably the most useful thing the diagram does in practice.
 
-Left of the white line the burner is starving for air. The model still returns numbers there, but it assumes all the hydrogen burns, and in a real air-starved flame it does not: hydrogen, soot and unburnt fuel show up, so take that region as a warning, not a measurement.
+Left of the stoichiometric-air line the burner is starving for air. The model still returns numbers there, but it assumes all the hydrogen burns, and in a real air-starved flame it does not: hydrogen, soot and unburnt fuel show up, so take that region as a warning, not a measurement.
 
 One last detail. The usual recipe turns the mass fractions into an integer formula $$C_m H_p S_r O_q N_t$$ first, but there is no need: every coordinate is a ratio, so the moles in 100 g of fuel work just as well, and the figure uses them directly.

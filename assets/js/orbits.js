@@ -126,7 +126,7 @@
           pen = true;
         }
       });
-      svg.appendChild(el("path", { d: coast, fill: "none", stroke: text, "stroke-opacity": 0.3, "stroke-width": 0.8, "stroke-linejoin": "round" }));
+      svg.appendChild(el("path", { d: coast, fill: "none", stroke: text, "stroke-opacity": 0.5, "stroke-width": 0.9, "stroke-linejoin": "round" }));
     }
     svg.appendChild(front);
 

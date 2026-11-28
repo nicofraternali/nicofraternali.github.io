@@ -79,8 +79,8 @@ figcaption {
 .katex-display {
   position: relative;
   counter-increment: eq;
-  margin: 1.6em 0;
-  padding: 0 4ch;
+  margin: 1.2em 0;
+  padding: 0.5em 4ch;
   overflow-x: auto;
   overflow-y: hidden;
   color: var(--heading);
@@ -218,9 +218,180 @@ details.params {
   }
 }
 
-// Interactive Ostwald diagram (assets/js/ostwald.js).
+// Interactive Ostwald diagram (assets/js/ostwald.js). The SVG carries its own
+// colors; these rules only lay out the controls around it.
 .ostwald {
   .ostwald-fuel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: var(--small);
+    color: var(--muted);
+  }
+
+  .ostwald-presets,
+  .ostwald-inputs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+  }
+
+  button {
+    font: inherit;
+    color: var(--muted);
+    background: none;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 3px 10px;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--heading);
+    }
+
+    &[aria-pressed="true"] {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+  }
+
+  label {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+  }
+
+  input {
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    width: 7ch;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 2px 5px;
+    -moz-appearance: textfield;
+
+    &::-webkit-inner-spin-button,
+    &::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  svg:focus-visible,
+  summary:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .ostwald-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+    font-size: var(--small);
+    color: var(--muted);
+
+    li {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    i {
+      display: inline-block;
+      width: 18px;
+      height: 0;
+      border-top: 2px solid var(--accent);
+    }
+
+    .k-stoich { border-top-color: var(--heading); }
+    .k-excess { border-top: 1px solid var(--muted); }
+    .k-co { border-top: 1px dashed var(--accent); }
+  }
+
+  .ostwald-plot {
+    position: relative;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: none;
+    cursor: crosshair;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .ostwald-tip {
+    position: absolute;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 6px 10px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    font-size: var(--small);
+    line-height: 1.5;
+    color: var(--muted);
+    white-space: nowrap;
+
+    strong {
+      color: var(--heading);
+      font-size: 14px;
+    }
+  }
+
+  .ostwald-tip-coords {
+    margin-top: 3px;
+    font-size: 11px;
+  }
+
+  .ostwald-table {
+    margin: 10px 0 0;
+    font-size: var(--small);
+
+    summary {
+      cursor: pointer;
+      color: var(--muted);
+    }
+
+    table {
+      margin: 8px 0 0;
+      font-size: 1em;
+    }
+
+    td:last-child {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--heading);
+    }
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+// Uncertainty quantification figures (assets/js/uq.js).
+.uq {
+  .uq-controls {
     display: flex;
     flex-wrap: wrap;
     gap: 8px 14px;
@@ -247,21 +418,18 @@ details.params {
 
   label {
     display: inline-flex;
-    gap: 4px;
+    gap: 6px;
     align-items: center;
   }
 
-  input {
-    font: inherit;
-    width: 9ch;
-    color: var(--text);
-    background: var(--surface);
-    border: 1px solid var(--rule);
-    padding: 1px 4px;
+  output {
+    color: var(--heading);
+    min-width: 5ch;
+  }
 
-    &:focus {
-      outline: 1px solid var(--accent);
-    }
+  input[type="range"] {
+    width: 110px;
+    accent-color: var(--accent);
   }
 
   svg {
@@ -270,39 +438,42 @@ details.params {
     height: auto;
     max-width: 600px;
     margin: 0 auto;
-    touch-action: none;
-    cursor: crosshair;
     font-family: var(--font);
   }
 
-  .ostwald-readout,
-  .ostwald-specs {
+  &.uq-mc svg {
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .uq-readout,
+  .uq-stats {
     margin: 8px 0 0;
     font-size: var(--small);
     min-height: 1.75em;
   }
 
-  .ostwald-readout {
-    color: var(--heading);
-  }
+  .uq-readout { color: var(--heading); }
+  .uq-stats { color: var(--muted); }
 
-  .ostwald-specs {
-    color: var(--muted);
-  }
-
-  .o-bg { fill: var(--bg); }
-  .o-grid { stroke: var(--rule); stroke-width: 1; }
-  .o-tick, .o-label, .o-colabel { fill: var(--muted); font-size: 11px; }
-  .o-axis { fill: var(--muted); font-size: 12px; }
-  .o-key { fill: var(--heading); font-size: 11px; }
-  .o-colabel { fill: var(--accent); opacity: 0.75; }
-  .o-fill { fill: var(--accent); opacity: 0.05; }
-  .o-excess { stroke: var(--muted); stroke-width: 0.8; opacity: 0.7; }
-  .o-co { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 5 3; opacity: 0.6; }
-  .o-complete { stroke: var(--accent); stroke-width: 2; }
-  .o-stoich { stroke: var(--heading); stroke-width: 1.5; }
-  .o-guide { stroke: var(--accent); stroke-width: 0.8; stroke-dasharray: 2 3; opacity: 0.7; }
-  .o-dot { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+  .u-bg { fill: var(--bg); }
+  .u-grid { stroke: var(--rule); stroke-width: 1; }
+  .u-tick { fill: var(--muted); font-size: 11px; }
+  .u-axis { fill: var(--muted); font-size: 12px; }
+  .u-key { fill: var(--heading); font-size: 11px; }
+  .u-keyacc { fill: var(--accent); font-size: 11px; }
+  .u-band { fill: var(--accent); opacity: 0.07; }
+  .u-sample { fill: none; stroke: var(--muted); stroke-width: 0.6; opacity: 0.35; }
+  .u-env { fill: none; stroke: var(--accent); stroke-width: 1.6; }
+  .u-mean { fill: none; stroke: var(--heading); stroke-width: 1.6; stroke-dasharray: 6 4; }
+  .u-atmean { fill: none; stroke: var(--heading); stroke-width: 0.9; opacity: 0.55; }
+  .u-guide { stroke: var(--accent); stroke-width: 0.8; stroke-dasharray: 2 3; opacity: 0.7; }
+  .u-dot { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+  .u-true { fill: none; stroke: var(--heading); stroke-width: 1.2; stroke-dasharray: 6 4; }
+  .u-meas { fill: none; stroke: var(--muted); stroke-width: 1.1; }
+  .u-fit { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .u-bar { fill: var(--accent); opacity: 0.8; }
+  .u-truev { stroke: var(--heading); stroke-width: 1; stroke-dasharray: 3 3; }
 }
 
 // Lab index: one entry per project.
