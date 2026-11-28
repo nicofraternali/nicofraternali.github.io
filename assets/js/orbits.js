@@ -200,7 +200,7 @@
       });
       svg.addEventListener("pointermove", function (ev) {
         if (!drag) return;
-        svg._view.az = drag.az + (ev.clientX - drag.x) * 0.008;
+        svg._view.az = drag.az - (ev.clientX - drag.x) * 0.008;
         svg._view.el = Math.max(-1.3, Math.min(1.3, drag.el + (ev.clientY - drag.y) * 0.008));
         if (!frame) frame = requestAnimationFrame(function () { frame = 0; svg._render(); });
       });
