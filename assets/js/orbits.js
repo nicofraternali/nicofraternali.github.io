@@ -42,7 +42,9 @@
 
     // Altitude is drawn on a square-root scale so low orbits (400 km) and
     // geostationary ones (36 000 km) fit in the same strip; then the point
-    // is rotated into the camera frame. D > 0 is the near side of the Earth.
+    // is rotated into the camera frame (screen right, screen up, towards the
+    // viewer form a right-handed set, so nothing is mirrored). D > 0 is the
+    // near side of the Earth.
     function project(v) {
       var r = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
       var f = (k * (1 + Math.sqrt(Math.max(r - RE, 0) / RE))) / r;
@@ -53,8 +55,8 @@
       var y1 = x * Math.sin(view.az) + y * Math.cos(view.az);
       return {
         X: cx + x1,
-        Y: cy - (z * Math.cos(view.el) - y1 * Math.sin(view.el)),
-        D: y1 * Math.cos(view.el) + z * Math.sin(view.el)
+        Y: cy - (z * Math.cos(view.el) + y1 * Math.sin(view.el)),
+        D: z * Math.sin(view.el) - y1 * Math.cos(view.el)
       };
     }
 
@@ -200,7 +202,7 @@
       });
       svg.addEventListener("pointermove", function (ev) {
         if (!drag) return;
-        svg._view.az = drag.az - (ev.clientX - drag.x) * 0.008;
+        svg._view.az = drag.az + (ev.clientX - drag.x) * 0.008;
         svg._view.el = Math.max(-1.3, Math.min(1.3, drag.el + (ev.clientY - drag.y) * 0.008));
         if (!frame) frame = requestAnimationFrame(function () { frame = 0; svg._render(); });
       });
