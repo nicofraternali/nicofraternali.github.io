@@ -6,6 +6,15 @@
 
   {%- seo -%}
   {%- feed_meta -%}
+  {%- include translations.html -%}
+  {%- if translations.size > 1 %}
+  {%- for t in translations %}
+  <link rel="alternate" hreflang="{{ t.lang | default: site.lang }}" href="{{ t.url | absolute_url }}" />
+  {%- if t.lang == nil or t.lang == site.lang %}
+  <link rel="alternate" hreflang="x-default" href="{{ t.url | absolute_url }}" />
+  {%- endif %}
+  {%- endfor %}
+  {%- endif %}
 
   <link rel="icon" href="{{ '/favicon.svg' | relative_url }}" type="image/svg+xml" />
   <link rel="preload" href="{{ '/assets/fonts/ibm-plex-mono-latin-400-normal.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin />

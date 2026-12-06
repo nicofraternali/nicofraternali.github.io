@@ -1,4 +1,6 @@
 ---
+ref: ostwald
+lang: en
 title: "the ostwald diagram"
 date: 2026-11-28
 description: "Two numbers from a flue-gas analyser, O2 and CO2, are enough to tell how well a fire is burning. Deriving the Ostwald triangle from a mole balance."
@@ -52,7 +54,7 @@ With exactly the stoichiometric air, the dry flue gas (water is condensed out by
 
 $$
 \begin{aligned}
-V_{flg} &= m + r + \tfrac{t}{2} + \psi O_{req} \\
+V_{flg} &= m + r + \tfrac{t}{2} + \psi O_{req} \[4pt]
 4 V_{flg} &= 4m + 4r + 2t + \psi B \\
 &= (4m + 4r + 2t - B) + (1+\psi) B \\
 &= \underbrace{2t + 2q - p}_{A} + V_{air}
@@ -111,8 +113,8 @@ Now every concentration is just moles over $$V_{flg}$$, and the factors of four 
 
 $$
 \begin{aligned}
-x_{O_2} &= \frac{100\left(B(n-1) + 2b\right)}{A + 2b + n V_{air}} \[4pt]
-y_{CO_2} &= \frac{400\,(m-b)}{A + 2b + n V_{air}} \[4pt]
+x_{O_2} &= \frac{100\left(B(n-1) + 2b\right)}{A + 2b + n V_{air}} \\[4pt]
+y_{CO_2} &= \frac{400\,(m-b)}{A + 2b + n V_{air}} \\[4pt]
 z_{CO} &= \frac{400\, b}{A + 2b + n V_{air}}
 \end{aligned}
 $$

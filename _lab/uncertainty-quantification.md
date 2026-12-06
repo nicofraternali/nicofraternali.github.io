@@ -1,4 +1,6 @@
 ---
+ref: uq
+lang: en
 title: "uncertainty quantification"
 date: 2026-11-28 12:00
 description: "A spring, a damper and a lot of dice. Propagating an uncertain damping ratio through a frequency response with Monte Carlo, then identifying it back from noisy measurements."
@@ -97,7 +99,7 @@ and an envelope that holds 98 % of the responses is the 1st and 99th percentiles
   <p class="uq-readout" aria-live="polite"></p>
   <figcaption>Monte Carlo propagation of ζ ~ U(ζ min, ζ max) into |H(ω)|. Grey: individual samples. Amber: 98 % envelope. Dashed: mean response. Thin white: the response at the mean ζ. Move over the plot to read a frequency.</figcaption>
 </figure>
-<script src="/assets/js/uq.js" defer></script>
+<script src="{{ '/assets/js/uq.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
 
 What the figure says is more useful than any single curve.
 

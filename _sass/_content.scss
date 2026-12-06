@@ -4,6 +4,31 @@
   margin: 0;
 }
 
+// EN / ES switch on pages that have a translation (_includes/lang_switch.html).
+.lang-switch {
+  float: right;
+  letter-spacing: 0.04em;
+
+  a {
+    color: var(--muted);
+    text-decoration: none;
+    padding: 2px 3px;
+
+    &:hover {
+      color: var(--accent);
+    }
+  }
+
+  [aria-current] {
+    color: var(--accent);
+    padding: 2px 3px;
+  }
+
+  .lang-sep {
+    color: var(--rule);
+  }
+}
+
 .post,
 .page {
   counter-reset: fig eq;

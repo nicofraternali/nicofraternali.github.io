@@ -3,7 +3,8 @@ layout: default
 ---
 <h1>{{ page.title | downcase }}</h1>
 {{ content }}
-{%- assign projects = site.lab | sort: 'date' | reverse %}
+{%- comment -%} One entry per project: translations are reached from the page itself. {%- endcomment -%}
+{%- assign projects = site.lab | where_exp: "p", "p.lang == nil or p.lang == site.lang" | sort: 'date' | reverse %}
 <ul class="lab-list">
   {%- for p in projects %}
   <li>

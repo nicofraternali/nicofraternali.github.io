@@ -5,6 +5,10 @@
 (function () {
   "use strict";
 
+  // The page language picks the strings; English is the default.
+  var ES = /^es/i.test(document.documentElement.lang);
+  function tr(en, es) { return ES ? es : en; }
+
   var NS = "http://www.w3.org/2000/svg";
   var M = 1, WN = 8, K = WN * WN * M; // mass, natural frequency, stiffness
   var WMAX = 15;
@@ -159,10 +163,10 @@
       el("line", { x1: f.x(w), y1: f.y(0), x2: f.x(w), y2: f.y(YMAX), "class": "u-guide" }, gProbe);
       el("circle", { cx: f.x(w), cy: f.y(res.mean[j]), r: 4, "class": "u-dot" }, gProbe);
       var m = res.mean[j], spread = (res.hi[j] - res.lo[j]) / m * 100;
-      readout.textContent = "ω " + w.toFixed(2) + "   mean |H| " + m.toFixed(4)
-        + "   98 % band " + res.lo[j].toFixed(4) + " – " + res.hi[j].toFixed(4)
-        + "   width " + spread.toFixed(0) + " % of the mean"
-        + "   |H| at mean ζ (" + res.zbar.toFixed(3) + ") " + res.atMean[j].toFixed(4);
+      readout.textContent = "ω " + w.toFixed(2) + tr("   mean |H| ", "   |H| media ") + m.toFixed(4)
+        + tr("   98 % band ", "   banda 98 % ") + res.lo[j].toFixed(4) + " – " + res.hi[j].toFixed(4)
+        + tr("   width ", "   ancho ") + spread.toFixed(0) + tr(" % of the mean", " % de la media")
+        + tr("   |H| at mean ζ (", "   |H| con ζ medio (") + res.zbar.toFixed(3) + ") " + res.atMean[j].toFixed(4);
     }
 
     function onPointer(ev) {
@@ -237,7 +241,7 @@
     var hf = frame(svg, { l: 62, t: 400, w: 522, h: 110 }, HZ, [0, 1], {
       xt: [0.05, 0.075, 0.1, 0.125, 0.15, 0.175, 0.2],
       xf: function (v) { return v.toFixed(3).replace(/0+$/, ""); },
-      xl: "identified ζ̂, one bar per experiment"
+      xl: tr("identified ζ̂, one bar per experiment", "ζ̂ identificado, una barra por ensayo")
     });
     var gHist = el("g", {}, svg);
     var r = rng(11), pts = 101, est = [], last = null;
@@ -260,10 +264,10 @@
       });
       var fitLine = wsLine.map(function (w) { return frf(last.fit.z, w); });
       el("path", { d: path(f, wsLine, fitLine), "class": "u-fit" }, gData);
-      text(gData, f.x(15) - 4, f.y(YMAX) + 14, "dashed: true ζ = " + ZT, "u-key", "end");
-      text(gData, f.x(15) - 4, f.y(YMAX) + 30, "amber: identified ζ̂ = " + last.fit.z.toFixed(4), "u-keyacc", "end");
-      readout.textContent = "experiment " + est.length + ": ζ̂ = " + last.fit.z.toFixed(4)
-        + "  (" + last.fit.it + " LM iterations from ζ₀ = " + Z0 + ")";
+      text(gData, f.x(15) - 4, f.y(YMAX) + 14, tr("dashed: true ζ = ", "trazos: ζ real = ") + ZT, "u-key", "end");
+      text(gData, f.x(15) - 4, f.y(YMAX) + 30, tr("amber: identified ζ̂ = ", "ámbar: ζ̂ identificado = ") + last.fit.z.toFixed(4), "u-keyacc", "end");
+      readout.textContent = tr("experiment ", "ensayo ") + est.length + ": ζ̂ = " + last.fit.z.toFixed(4)
+        + "  (" + last.fit.it + tr(" LM iterations from ζ₀ = ", " iteraciones de LM desde ζ₀ = ") + Z0 + ")";
     }
 
     function drawHist() {
@@ -283,9 +287,9 @@
       el("line", { x1: hf.x(ZT), y1: hf.box.t - 6, x2: hf.x(ZT), y2: hf.box.t + hf.box.h, "class": "u-truev" }, gHist);
       var n = est.length, mean = est.reduce(function (a, b) { return a + b; }, 0) / n;
       var sd = n > 1 ? Math.sqrt(est.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / (n - 1)) : 0;
-      stats.textContent = n + (n === 1 ? " experiment" : " experiments") + "   mean ζ̂ " + mean.toFixed(4)
-        + (n > 1 ? "   std " + sd.toFixed(4) + "   (" + (sd / mean * 100).toFixed(1) + " %)" : "")
-        + (out ? "   " + out + " outside the axis" : "");
+      stats.textContent = n + (n === 1 ? tr(" experiment", " ensayo") : tr(" experiments", " ensayos")) + tr("   mean ζ̂ ", "   ζ̂ medio ") + mean.toFixed(4)
+        + (n > 1 ? tr("   std ", "   desvío ") + sd.toFixed(4) + "   (" + (sd / mean * 100).toFixed(1) + " %)" : "")
+        + (out ? "   " + out + tr(" outside the axis", " fuera del eje") : "");
     }
 
     function reset() { est = []; last = experiment(); drawData(); drawHist(); }

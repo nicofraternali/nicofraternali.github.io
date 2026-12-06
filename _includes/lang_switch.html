@@ -1,0 +1,14 @@
+{%- include translations.html -%}
+{%- if translations.size > 1 %}
+<span class="lang-switch" aria-label="Language">
+  {%- for t in translations %}
+  {%- assign code = t.lang | default: site.lang %}
+  {%- if t.url == page.url %}
+  <span aria-current="true" lang="{{ code }}">{{ code | upcase }}</span>
+  {%- else %}
+  <a href="{{ t.url | relative_url }}" hreflang="{{ code }}" lang="{{ code }}" rel="alternate">{{ code | upcase }}</a>
+  {%- endif %}
+  {%- unless forloop.last %}<span class="lang-sep">/</span>{% endunless %}
+  {%- endfor %}
+</span>
+{%- endif -%}

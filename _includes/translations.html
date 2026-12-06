@@ -1,0 +1,9 @@
+{%- comment -%}
+  Pages that are translations of each other share a `ref` in their front
+  matter and each sets its `lang` (English is the default). This include
+  assigns `translations`: every page with the same ref, English first.
+{%- endcomment -%}
+{%- assign translations = "" | split: "" -%}
+{%- if page.ref -%}
+  {%- assign translations = site.documents | where: "ref", page.ref | sort: "lang" -%}
+{%- endif -%}

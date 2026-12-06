@@ -8,6 +8,10 @@
 (function () {
   "use strict";
 
+  // The page language picks the strings; English is the default.
+  var ES = /^es/i.test(document.documentElement.lang);
+  function tr(en, es) { return ES ? es : en; }
+
   var NS = "http://www.w3.org/2000/svg";
   var MASS = { C: 12.011, H: 1.008, S: 32.06, O: 15.999, N: 14.007 };
   var PSI = 3.76; // N2 per O2 in dry air
@@ -134,8 +138,8 @@
         label(gGrid, sx(i), H - Bm + 14 + 4 * FS, String(i), { "text-anchor": "middle" });
         label(gGrid, L - 8, sy(i) + 4, String(i), { "text-anchor": "end" });
       }
-      label(gGrid, L + PW / 2, H - 4, "O₂ in dry flue gas, vol %", { "text-anchor": "middle", "font-size": 12 });
-      label(gGrid, 0, 0, "CO₂ in dry flue gas, vol %", {
+      label(gGrid, L + PW / 2, H - 4, tr("O₂ in dry flue gas, vol %", "O₂ en humos secos, % vol"), { "text-anchor": "middle", "font-size": 12 });
+      label(gGrid, 0, 0, tr("CO₂ in dry flue gas, vol %", "CO₂ en humos secos, % vol"), {
         "text-anchor": "middle", "font-size": 12,
         transform: "translate(" + (4 + 8 * FS) + "," + (T + PH / 2) + ") rotate(-90)"
       });
@@ -185,8 +189,8 @@
       line(gPlot, top, lim, { stroke: C.heading, "stroke-width": 2 });
       el("circle", { cx: sx(top[0]), cy: sy(top[1]), r: 4, fill: C.accent, stroke: C.bg, "stroke-width": 2 }, gPlot);
       el("circle", { cx: sx(lim[0]), cy: sy(0), r: 4, fill: C.heading, stroke: C.bg, "stroke-width": 2 }, gPlot);
-      label(gPlot, sx(top[0]) + 10, sy(top[1]) - 8, "CO₂ max " + top[1].toFixed(1) + " %", halo({ fill: C.heading }));
-      label(gPlot, sx(lim[0]) - 8, sy(0) - 8 - 6 * FS, "all C → CO, O₂ " + lim[0].toFixed(1) + " %", halo({ fill: C.heading, "text-anchor": "end" }));
+      label(gPlot, sx(top[0]) + 10, sy(top[1]) - 8, tr("CO₂ max ", "CO₂ máx. ") + top[1].toFixed(1) + " %", halo({ fill: C.heading }));
+      label(gPlot, sx(lim[0]) - 8, sy(0) - 8 - 6 * FS, tr("all C → CO, O₂ ", "todo el C → CO, O₂ ") + lim[0].toFixed(1) + " %", halo({ fill: C.heading, "text-anchor": "end" }));
 
       fillTable(top, lim);
       if (!probe) probe = [4, top[1] * (1 - 4 / 21) * 0.97];
@@ -197,12 +201,12 @@
       if (!table) return;
       clear(table);
       [
-        ["CO₂ max (perfect combustion)", top[1].toFixed(2) + " %"],
-        ["O₂ with all carbon as CO", lim[0].toFixed(2) + " %"],
-        ["CO with all carbon as CO", lim[2].toFixed(2) + " %"],
+        [tr("CO₂ max (perfect combustion)", "CO₂ máx. (combustión perfecta)"), top[1].toFixed(2) + " %"],
+        [tr("O₂ with all carbon as CO", "O₂ con todo el carbono como CO"), lim[0].toFixed(2) + " %"],
+        [tr("CO with all carbon as CO", "CO con todo el carbono como CO"), lim[2].toFixed(2) + " %"],
         ["B = 4m + 4r + p − 2q", F.B.toFixed(3) + " mol / 100 g"],
         ["A = 2t + 2q − p", F.A.toFixed(3) + " mol / 100 g"],
-        ["stoichiometric air", (F.V / 4 * 22.414 / 100).toFixed(2) + " m³N / kg"]
+        [tr("stoichiometric air", "aire estequiométrico"), (F.V / 4 * 22.414 / 100).toFixed(2) + " m³N / kg"]
       ].forEach(function (row) {
         var tr = document.createElement("tr");
         row.forEach(function (cell) {
@@ -217,10 +221,10 @@
     function describe(x, y) {
       var s = invert(F, x, y);
       if (!s) return { head: "—", rows: [] };
-      if (s.b < -1e-9) return { head: "impossible", rows: ["more CO₂ than complete combustion gives", "check the analyser or the fuel"] };
-      if (s.b > F.m + 1e-9) return { head: "outside", rows: ["beyond the all-CO limit"] };
-      if (s.n < 1) return { head: "λ " + s.n.toFixed(2), rows: ["air deficit, model unreliable", "CO " + s.z.toFixed(2) + " %"] };
-      return { head: "λ " + s.n.toFixed(2), rows: ["excess air " + ((s.n - 1) * 100).toFixed(0) + " %", "CO " + s.z.toFixed(2) + " %"] };
+      if (s.b < -1e-9) return { head: tr("impossible", "imposible"), rows: [tr("more CO₂ than complete combustion gives", "más CO₂ del que da la combustión completa"), tr("check the analyser or the fuel", "revisar el analizador o el combustible")] };
+      if (s.b > F.m + 1e-9) return { head: tr("outside", "fuera"), rows: [tr("beyond the all-CO limit", "más allá del límite de todo CO")] };
+      if (s.n < 1) return { head: "λ " + s.n.toFixed(2), rows: [tr("air deficit, model unreliable", "falta de aire, el modelo no es confiable"), "CO " + s.z.toFixed(2) + " %"] };
+      return { head: "λ " + s.n.toFixed(2), rows: [tr("excess air ", "exceso de aire ") + ((s.n - 1) * 100).toFixed(0) + " %", "CO " + s.z.toFixed(2) + " %"] };
     }
 
     function show() {

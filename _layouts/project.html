@@ -5,6 +5,7 @@ layout: default
   <p class="meta">
     <a href="{{ '/lab/' | relative_url }}">lab</a>
     · <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%Y-%m-%d' }}</time>
+    {%- include lang_switch.html %}
   </p>
   <h1>{{ page.title | downcase }}</h1>
   {{ content }}
