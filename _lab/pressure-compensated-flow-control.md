@@ -77,11 +77,11 @@ Let the discharge run and watch the gauges. The inlet one falls all the way down
 The same model, plotted as flow against the total drop across the valve:
 
 <figure class="uq hy-chart">
+  <svg viewBox="0 0 600 400" role="img" aria-label="Flow through the valve against the pressure drop across it: with the compensator the flow rises to a level and stays nearly flat; with the spool locked open it keeps growing with the square root of the drop"></svg>
+  <p class="uq-readout hy-chart-readout" aria-live="polite"></p>
   <div class="uq-controls">
     <label>needle <input type="range" data-k="lift" min="0.3" max="2.5" step="0.01" value="1.5"><output data-k="lift">1.50 mm</output></label>
   </div>
-  <svg viewBox="0 0 600 400" role="img" aria-label="Flow through the valve against the pressure drop across it: with the compensator the flow rises to a level and stays nearly flat; with the spool locked open it keeps growing with the square root of the drop"></svg>
-  <p class="uq-readout hy-chart-readout" aria-live="polite"></p>
   <figcaption>Flow against the drop across the valve. Amber: compensated. Grey: the same valve with the spool locked open. Shaded: the spool is on its stop and there is nothing to regulate. The dot follows the operating point of the previous figure. Move over the plot to read both curves.</figcaption>
 </figure>
 

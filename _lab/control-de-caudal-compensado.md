@@ -77,11 +77,11 @@ Dejá correr la descarga y mirá los manómetros. El de la entrada baja hasta el
 El mismo modelo, graficado como caudal contra la caída total en la válvula:
 
 <figure class="uq hy-chart">
+  <svg viewBox="0 0 600 400" role="img" aria-label="Caudal por la válvula contra la caída de presión en ella: con el compensador el caudal sube hasta un nivel y queda casi plano; con el carrete bloqueado abierto sigue creciendo con la raíz cuadrada de la caída"></svg>
+  <p class="uq-readout hy-chart-readout" aria-live="polite"></p>
   <div class="uq-controls">
     <label>aguja <input type="range" data-k="lift" min="0.3" max="2.5" step="0.01" value="1.5"><output data-k="lift">1.50 mm</output></label>
   </div>
-  <svg viewBox="0 0 600 400" role="img" aria-label="Caudal por la válvula contra la caída de presión en ella: con el compensador el caudal sube hasta un nivel y queda casi plano; con el carrete bloqueado abierto sigue creciendo con la raíz cuadrada de la caída"></svg>
-  <p class="uq-readout hy-chart-readout" aria-live="polite"></p>
   <figcaption>Caudal contra la caída en la válvula. Ámbar: compensada. Gris: la misma válvula con el carrete bloqueado abierto. Sombreado: el carrete está en su tope y no hay nada que regular. El punto sigue el punto de trabajo de la figura anterior. Pasá por encima del gráfico para leer las dos curvas.</figcaption>
 </figure>
 

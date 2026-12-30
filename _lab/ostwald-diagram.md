@@ -54,7 +54,7 @@ With exactly the stoichiometric air, the dry flue gas (water is condensed out by
 
 $$
 \begin{aligned}
-V_{flg} &= m + r + \tfrac{t}{2} + \psi O_{req} \[4pt]
+V_{flg} &= m + r + \tfrac{t}{2} + \psi O_{req} \\
 4 V_{flg} &= 4m + 4r + 2t + \psi B \\
 &= (4m + 4r + 2t - B) + (1+\psi) B \\
 &= \underbrace{2t + 2q - p}_{A} + V_{air}

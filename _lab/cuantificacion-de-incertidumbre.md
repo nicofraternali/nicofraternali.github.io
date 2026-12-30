@@ -85,6 +85,8 @@ $$
 y una envolvente que contiene el 98 % de las respuestas son los percentiles 1 y 99 en cada frecuencia.
 
 <figure class="uq uq-mc">
+  <svg viewBox="0 0 600 420" role="img" aria-label="Módulo de la respuesta en frecuencia de un oscilador de un grado de libertad para muchos factores de amortiguamiento aleatorios, con la envolvente del 98 por ciento y la respuesta media"></svg>
+  <p class="uq-readout" aria-live="polite"></p>
   <div class="uq-controls">
     <label>ζ mín <input type="range" data-k="zmin" min="0.01" max="0.40" step="0.01" value="0.05"><output data-k="zmin"></output></label>
     <label>ζ máx <input type="range" data-k="zmax" min="0.01" max="0.40" step="0.01" value="0.20"><output data-k="zmax"></output></label>
@@ -95,8 +97,6 @@ y una envolvente que contiene el 98 % de las respuestas son los percentiles 1 y 
     <button type="button" data-n="4000" aria-pressed="false">4000</button>
     <button type="button" data-act="resample">sortear de nuevo</button>
   </div>
-  <svg viewBox="0 0 600 420" role="img" aria-label="Módulo de la respuesta en frecuencia de un oscilador de un grado de libertad para muchos factores de amortiguamiento aleatorios, con la envolvente del 98 por ciento y la respuesta media"></svg>
-  <p class="uq-readout" aria-live="polite"></p>
   <figcaption>Propagación por Monte Carlo de ζ ~ U(ζ mín, ζ máx) a |H(ω)|. Gris: muestras individuales. Ámbar: envolvente del 98 %. Trazos: respuesta media. Blanco fino: la respuesta con el ζ medio. Pasá por encima del gráfico para leer una frecuencia.</figcaption>
 </figure>
 <script src="{{ '/assets/js/uq.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
@@ -132,6 +132,9 @@ $$
 Con $$\lambda$$ cerca de cero es un paso de Gauss–Newton, que converge rápido cuando estás cerca. Con $$\lambda$$ grande se vuelve un paso corto en la dirección del gradiente, que es seguro cuando estás lejos. Después de cada paso, si el error bajó, $$\lambda$$ se divide por diez; si subió, el paso se descarta y $$\lambda$$ se multiplica por diez. La figura hace exactamente eso, arrancando de $$\zeta_0 = 0.05$$, igual que el notebook (que llama a `least_squares` de SciPy con `method='lm'`).
 
 <figure class="uq uq-id">
+  <svg viewBox="0 0 600 560" role="img" aria-label="Mediciones con ruido de la respuesta en frecuencia con las curvas real e identificada, y un histograma del factor de amortiguamiento identificado en ensayos repetidos"></svg>
+  <p class="uq-readout" aria-live="polite"></p>
+  <p class="uq-stats"></p>
   <div class="uq-controls">
     <label>ruido <input type="range" data-k="noise" min="0" max="40" step="1" value="15"><output data-k="noise"></output></label>
     <span>puntos</span>
@@ -141,9 +144,6 @@ Con $$\lambda$$ cerca de cero es un paso de Gauss–Newton, que converge rápido
     <button type="button" data-act="once">medir de nuevo</button>
     <button type="button" data-act="many">medir 100 veces</button>
   </div>
-  <svg viewBox="0 0 600 560" role="img" aria-label="Mediciones con ruido de la respuesta en frecuencia con las curvas real e identificada, y un histograma del factor de amortiguamiento identificado en ensayos repetidos"></svg>
-  <p class="uq-readout" aria-live="polite"></p>
-  <p class="uq-stats"></p>
   <figcaption>Identificación de ζ por Levenberg–Marquardt. Arriba: un ensayo, mediciones en gris. Abajo: ζ̂ de todos los ensayos hasta ahora, en el mismo rango que la distribución a priori de la figura anterior; la línea de trazos es el valor real.</figcaption>
 </figure>
 

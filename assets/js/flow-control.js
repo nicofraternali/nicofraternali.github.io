@@ -196,11 +196,12 @@ function minimumDrop(lift) {
     shown.dash -= (calm ? 0 : q * 0.9 * dt);
 
     draw(r, press, q);
-    if (now - lastSent > 60) {
+    // Under reduced motion the flow dashes stand still, so there is nothing left to animate either.
+    var settled = !S.touring && Math.abs(shown.x - xTarget) < 0.002 && Math.abs(shown.lift - S.lift) < 0.002 && (calm || q < 0.05);
+    if (settled || now - lastSent > 60) {
       lastSent = now;
-      window.dispatchEvent(new CustomEvent("hy:state", { detail: { pin: S.pin, pout: POUT, lift: S.lift, mode: S.mode, q: q, dpo: r.dpo / BAR, regulating: r.regulating } }));
+      window.dispatchEvent(new CustomEvent("hy:state", { detail: { pin: S.pin, pout: POUT, lift: S.lift, mode: S.mode, touring: S.touring, q: q, dpo: r.dpo / BAR, regulating: r.regulating } }));
     }
-    var settled = !S.touring && Math.abs(shown.x - xTarget) < 0.002 && Math.abs(shown.lift - S.lift) < 0.002 && q < 0.05;
     frame = visible && !settled ? requestAnimationFrame(tick) : 0;
   }
 
@@ -460,12 +461,14 @@ function minimumDrop(lift) {
     var xe = exitAt(curves.locked);
     kLocked.setAttribute("x", X(xe) - 8); kLocked.setAttribute("y", box.t + 14);
     kBand.setAttribute("x", X(curves.dmin) + 6); kBand.setAttribute("y", box.t + box.h - 10);
-    if (!hovering) say(tr("needle ", "aguja ") + (lift * 1e3).toFixed(2) + " mm: " + q.toFixed(1) + tr(" L/min held from ", " L/min sostenidos desde ") + curves.dmin.toFixed(1) + tr(" bar up", " bar para arriba"));
+    placePoint();
+    if (hovering) return placeProbe();
+    say(tr("needle ", "aguja ") + (lift * 1e3).toFixed(2) + " mm: " + q.toFixed(1) + tr(" L/min held from ", " L/min sostenidos desde ") + curves.dmin.toFixed(1) + tr(" bar up", " bar para arriba"));
   }
   function say(s) { readout.textContent = s; }
 
   // hover: read both curves at one drop
-  var hovering = false;
+  var hovering = false, probeDp = 0;
   function at(ev) {
     var pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
     return pt.matrixTransform(svg.getScreenCTM().inverse()).x;
@@ -473,14 +476,17 @@ function minimumDrop(lift) {
   svg.addEventListener("pointermove", function (ev) {
     var dp = (at(ev) - box.l) / box.w * DPMAX;
     if (dp < 0 || dp > DPMAX) return leave();
-    hovering = true;
-    var a = interp(curves.comp, dp), b = interp(curves.locked, dp);
+    hovering = true; probeDp = dp;
+    placeProbe();
+  });
+  function placeProbe() {
+    var dp = probeDp, a = interp(curves.comp, dp), b = interp(curves.locked, dp);
     probe.setAttribute("x1", X(dp)); probe.setAttribute("x2", X(dp));
     probeA.setAttribute("cx", X(dp)); probeA.setAttribute("cy", Y(a));
     probeB.setAttribute("cx", X(dp)); probeB.setAttribute("cy", Y(Math.min(b, QMAX * 1.2)));
     [probe, probeA, probeB].forEach(function (n) { n.setAttribute("visibility", "visible"); });
     say("Δp " + dp.toFixed(0) + " bar · " + tr("compensated ", "compensada ") + a.toFixed(1) + " · " + tr("locked ", "bloqueado ") + b.toFixed(1) + " L/min");
-  });
+  }
   function leave() {
     hovering = false;
     [probe, probeA, probeB].forEach(function (n) { n.setAttribute("visibility", "hidden"); });
@@ -489,23 +495,32 @@ function minimumDrop(lift) {
   svg.addEventListener("pointerleave", leave);
 
   input.addEventListener("input", function () {
-    lift = +input.value * 1e-3; draw();
+    lift = +input.value * 1e-3; pts = []; draw();
     window.dispatchEvent(new CustomEvent("hy:setlift", { detail: +input.value }));
   });
 
-  // the section's operating point, with a short fading trail
-  var pts = [], lastLift = null;
-  window.addEventListener("hy:state", function (e) {
-    var s = e.detail;
-    if (Math.abs(s.lift - lift * 1e3) > 1e-6 && s.lift !== lastLift) {
-      lift = s.lift * 1e-3; input.value = s.lift; draw();
-    }
-    lastLift = s.lift;
-    var dp = Math.max(0, (s.pin - s.pout)), q = s.q;
-    pts.push([dp, q]); if (pts.length > 40) pts.shift();
-    trail.setAttribute("d", pts.map(function (p, i) { return (i ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(Math.min(p[1], QMAX)).toFixed(1); }).join(""));
+  // The section's operating point. The section only reports while it is on
+  // screen, so the point is solved here from its last pressures: it stays on the
+  // curves when the needle moves with that figure scrolled away. The fading
+  // trail is the discharge's path along one curve, so it is dropped as soon as
+  // the curve changes or the pressure is set by hand.
+  var pts = [], state = null;
+  function placePoint() {
+    if (!state) return;
+    var q = solve(state.pin * BAR, state.pout * BAR, lift, state.mode).q / LPM;
+    var dp = Math.max(0, state.pin - state.pout);
     live.setAttribute("cx", X(Math.min(dp, DPMAX))); live.setAttribute("cy", Y(Math.min(q, QMAX)));
     live.setAttribute("visibility", q > QMAX ? "hidden" : "visible");
+    if (state.touring) pts.push([dp, q]);
+    if (pts.length > 40) pts.shift();
+    trail.setAttribute("d", pts.map(function (p, i) { return (i ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(Math.min(p[1], QMAX)).toFixed(1); }).join(""));
+  }
+  window.addEventListener("hy:state", function (e) {
+    var s = e.detail, moved = Math.abs(s.lift - lift * 1e3) > 1e-6;
+    var restarted = state && s.pin - state.pin > 15; // faster than the pump recharges it
+    if (moved || restarted || !s.touring || !state || s.mode !== state.mode) pts = [];
+    state = s;
+    if (moved) { lift = s.lift * 1e-3; input.value = s.lift; draw(); } else placePoint();
   });
 
   draw();

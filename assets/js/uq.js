@@ -118,37 +118,37 @@
       if (zmax < zmin) { var t = zmin; zmin = zmax; zmax = t; }
       outMin.textContent = zmin.toFixed(2);
       outMax.textContent = zmax.toFixed(2);
-      var r = rng(state.seed), curves = [], zs = [];
-      for (var s = 0; s < state.n; s++) {
-        var z = zmin + (zmax - zmin) * r.u(), c = new Float64Array(NW);
-        for (var i = 0; i < NW; i++) c[i] = frf(z, ws[i]);
-        curves.push(c); zs.push(z);
-      }
-      var lo = [], hi = [], mean = [], atMean = [], col = new Float64Array(state.n);
+      var r = rng(state.seed), zs = [];
+      for (var s = 0; s < state.n; s++) zs.push(zmin + (zmax - zmin) * r.u());
+      // At any frequency |H| only falls as the damping grows, so sorting the
+      // damping ratios once sorts the responses at every frequency.
+      var damped = zs.slice().sort(function (a, b) { return b - a; });
+      var lo = [], hi = [], mean = [], atMean = [];
       var zbar = zs.reduce(function (a, b) { return a + b; }, 0) / state.n;
       for (var j = 0; j < NW; j++) {
         var sum = 0;
-        for (var q = 0; q < state.n; q++) { col[q] = curves[q][j]; sum += col[q]; }
-        var sorted = Array.prototype.slice.call(col).sort(function (a, b) { return a - b; });
-        lo.push(pct(sorted, 0.01)); hi.push(pct(sorted, 0.99));
+        for (var q = 0; q < state.n; q++) sum += frf(zs[q], ws[j]);
+        lo.push(pct(damped, ws[j], 0.01)); hi.push(pct(damped, ws[j], 0.99));
         mean.push(sum / state.n); atMean.push(frf(zbar, ws[j]));
       }
-      res = { curves: curves, lo: lo, hi: hi, mean: mean, atMean: atMean, zmin: zmin, zmax: zmax, zbar: zbar };
+      res = { zs: zs, lo: lo, hi: hi, mean: mean, atMean: atMean, zmin: zmin, zmax: zmax, zbar: zbar };
       draw();
     }
 
-    function pct(sorted, p) {
-      var x = p * (sorted.length - 1), i = Math.floor(x), k = x - i;
-      return i + 1 < sorted.length ? sorted[i] * (1 - k) + sorted[i + 1] * k : sorted[i];
+    // Percentile p of |H(w)|, from the damping ratios in descending order.
+    function pct(damped, w, p) {
+      var x = p * (damped.length - 1), i = Math.floor(x), k = x - i, a = frf(damped[i], w);
+      return i + 1 < damped.length ? a * (1 - k) + frf(damped[i + 1], w) * k : a;
     }
 
     function draw() {
       clear(gPlot);
       var band = path(f, ws, res.hi) + "L" + path(f, ws.slice().reverse(), res.lo.slice().reverse()).slice(1) + "Z";
       el("path", { d: band, "class": "u-band" }, gPlot);
-      var step = Math.max(1, Math.floor(res.curves.length / DRAWN));
-      for (var s = 0; s < res.curves.length; s += step) {
-        el("path", { d: path(f, ws, res.curves[s]), "class": "u-sample" }, gPlot);
+      var step = Math.max(1, Math.floor(res.zs.length / DRAWN));
+      for (var s = 0; s < res.zs.length; s += step) {
+        var z = res.zs[s], curve = ws.map(function (w) { return frf(z, w); });
+        el("path", { d: path(f, ws, curve), "class": "u-sample" }, gPlot);
       }
       el("path", { d: path(f, ws, res.hi), "class": "u-env" }, gPlot);
       el("path", { d: path(f, ws, res.lo), "class": "u-env" }, gPlot);

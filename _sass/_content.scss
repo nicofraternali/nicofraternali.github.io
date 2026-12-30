@@ -351,7 +351,7 @@ details.params {
     display: block;
     width: 100%;
     height: auto;
-    touch-action: none;
+    touch-action: pan-y pinch-zoom; // vertical swipes still scroll the page on phones
     cursor: crosshair;
     user-select: none;
     -webkit-user-select: none;
@@ -421,7 +421,7 @@ details.params {
     flex-wrap: wrap;
     gap: 8px 14px;
     align-items: center;
-    margin-bottom: 10px;
+    margin-top: 10px;
     font-size: var(--small);
     color: var(--muted);
   }
@@ -467,7 +467,7 @@ details.params {
   }
 
   &.uq-mc svg {
-    touch-action: none;
+    touch-action: pan-y pinch-zoom; // vertical swipes still scroll the page on phones
     cursor: crosshair;
   }
 

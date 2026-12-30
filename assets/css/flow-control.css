@@ -142,6 +142,8 @@
 .hy-dial{fill:var(--hy-dial);opacity:.13;stroke:none}
 .hy-hub{fill:var(--anatomy-lit)}
 .hy-svg{max-width:720px}
+/* the drawing is injected by the script: hold its place (viewBox 640 x 380) */
+.hy-valve .iso-stage{aspect-ratio:640/380}
 
 .hy-steel{--anatomy-paper:#2a2823;--anatomy-shade-0:#2a2823;--anatomy-shade-1:#37342e;--anatomy-shade-2:#46423a;--anatomy-shade-3:#565147;--anatomy-top:#625c51}
 .hy-steel>.iso-edge{stroke:var(--anatomy-lit)}
@@ -159,7 +161,8 @@
 .hy-keys i{display:inline-block;width:14px;height:8px;margin-right:7px;vertical-align:middle}
 
 /* fig. 02 additions on top of the blog's .uq styles */
-.hy-chart svg{touch-action:none;cursor:crosshair}
+.hy-chart svg{touch-action:pan-y pinch-zoom;cursor:crosshair}
+@media (max-width:520px){.hy-chart .uq-readout{min-height:3.5em}}
 .hy-chart .hy-trail{fill:none;stroke:var(--accent,#f0a63a);stroke-width:1;opacity:.35;stroke-linecap:round;stroke-linejoin:round}
 .hy-chart .hy-dot-muted{fill:var(--muted,#7e7a71);stroke:var(--bg,#0e0e0c);stroke-width:2}
 

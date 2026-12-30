@@ -85,6 +85,8 @@ $$
 and an envelope that holds 98 % of the responses is the 1st and 99th percentiles at each frequency.
 
 <figure class="uq uq-mc">
+  <svg viewBox="0 0 600 420" role="img" aria-label="Frequency response magnitude of a one degree of freedom oscillator for many random damping ratios, with the 98 percent envelope and the mean response"></svg>
+  <p class="uq-readout" aria-live="polite"></p>
   <div class="uq-controls">
     <label>ζ min <input type="range" data-k="zmin" min="0.01" max="0.40" step="0.01" value="0.05"><output data-k="zmin"></output></label>
     <label>ζ max <input type="range" data-k="zmax" min="0.01" max="0.40" step="0.01" value="0.20"><output data-k="zmax"></output></label>
@@ -95,8 +97,6 @@ and an envelope that holds 98 % of the responses is the 1st and 99th percentiles
     <button type="button" data-n="4000" aria-pressed="false">4000</button>
     <button type="button" data-act="resample">draw again</button>
   </div>
-  <svg viewBox="0 0 600 420" role="img" aria-label="Frequency response magnitude of a one degree of freedom oscillator for many random damping ratios, with the 98 percent envelope and the mean response"></svg>
-  <p class="uq-readout" aria-live="polite"></p>
   <figcaption>Monte Carlo propagation of ζ ~ U(ζ min, ζ max) into |H(ω)|. Grey: individual samples. Amber: 98 % envelope. Dashed: mean response. Thin white: the response at the mean ζ. Move over the plot to read a frequency.</figcaption>
 </figure>
 <script src="{{ '/assets/js/uq.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
@@ -132,6 +132,9 @@ $$
 With $$\lambda$$ near zero this is a Gauss–Newton step, which converges fast when you are close. With $$\lambda$$ large it becomes a short step down the gradient, which is safe when you are far. After every step, if the error went down, $$\lambda$$ is divided by ten; if it went up, the step is thrown away and $$\lambda$$ is multiplied by ten. The figure does exactly that, starting from $$\zeta_0 = 0.05$$, the same as the notebook (which calls SciPy's `least_squares` with `method='lm'`).
 
 <figure class="uq uq-id">
+  <svg viewBox="0 0 600 560" role="img" aria-label="Noisy frequency response measurements with the true and identified curves, and a histogram of the damping ratio identified in repeated experiments"></svg>
+  <p class="uq-readout" aria-live="polite"></p>
+  <p class="uq-stats"></p>
   <div class="uq-controls">
     <label>noise <input type="range" data-k="noise" min="0" max="40" step="1" value="15"><output data-k="noise"></output></label>
     <span>points</span>
@@ -141,9 +144,6 @@ With $$\lambda$$ near zero this is a Gauss–Newton step, which converges fast w
     <button type="button" data-act="once">measure again</button>
     <button type="button" data-act="many">measure 100 times</button>
   </div>
-  <svg viewBox="0 0 600 560" role="img" aria-label="Noisy frequency response measurements with the true and identified curves, and a histogram of the damping ratio identified in repeated experiments"></svg>
-  <p class="uq-readout" aria-live="polite"></p>
-  <p class="uq-stats"></p>
   <figcaption>Identification of ζ by Levenberg–Marquardt. Top: one experiment, measurements in grey. Bottom: ζ̂ from every experiment so far, on the same range as the prior in the previous figure; the dashed line is the true value.</figcaption>
 </figure>
 
