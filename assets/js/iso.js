@@ -1,8 +1,9 @@
-// Coalescence gallery: on hover, a piece turns from its flat image into an isometric solid.
+// Coalescence gallery: a piece turns from its flat image into an isometric solid when hovered or,
+// on a touch screen, while its row crosses the middle of the screen (a tap still opens the piece).
 // The solid's top carries the artwork itself, so seen from straight above it IS the image: the
 // motion starts and ends on the exact 2D piece. One hidden WebGL2 canvas draws every card.
 // Pieces opt in with an `iso` entry in their front matter (see scripts/build_gallery.py in the
-// coalescence repo). Without WebGL2 or a pointer that can hover, the gallery just stays flat.
+// coalescence repo). Without WebGL2 the gallery just stays flat.
 (function () {
   "use strict";
 
@@ -311,9 +312,9 @@ void main(){
 
   // ---- gallery --------------------------------------------------------------------------------
   const links = document.querySelectorAll(".gallery a[data-iso]");
-  if (!links.length || !matchMedia("(any-hover: hover)").matches) return;
+  if (!links.length) return;
 
-  let view;                                                      // created when the first card comes near the screen
+  let view, losses = 0;                                                      // created when the first card comes near the screen
   const still = matchMedia("(prefers-reduced-motion: reduce)"), W = 6.2;
   const cards = Array.from(links, el => ({ el, img: el.querySelector("img"), piece: JSON.parse(el.dataset.iso), s: 0, v: 0, goal: 0 }));
 
@@ -335,12 +336,17 @@ void main(){
 
   let turn = Promise.resolve();                                   // one card at a time, so the page never stalls
   async function prepare(c) {
+    if (!c.img.complete) await new Promise(r => c.img.addEventListener("load", r, { once: true }));
     await c.img.decode();
     await (turn = turn.then(() => new Promise(r => setTimeout(r, 30))));
     if (view === undefined) {
       view = renderer();
-      // If the GPU drops the context, every card goes back to its plain image.
-      if (view) view.cv.addEventListener("webglcontextlost", () => { view = null; for (const c of cards) { c.ready = false; c.s = c.v = c.goal = 0; c.el.classList.remove("is-solid"); } });
+      // If the GPU drops the context (phones do it to pages in the background), every card goes back to
+      // its plain image and is prepared again, unless it keeps happening.
+      if (view) view.cv.addEventListener("webglcontextlost", () => {
+        view = ++losses < 4 ? undefined : null;
+        for (const c of cards) { if (c.out) c.out.remove(); c.ready = false; c.s = c.v = 0; c.el.classList.remove("is-solid"); near.unobserve(c.el); if (view === undefined) near.observe(c.el); }
+      });
     }
     if (!view) return;
     c.out = document.createElement("canvas"); c.out.setAttribute("aria-hidden", "true"); c.el.append(c.out);
@@ -350,9 +356,19 @@ void main(){
     for (const e of entries) if (e.isIntersecting) { near.unobserve(e.target); prepare(cards.find(c => c.el === e.target)).catch(console.warn); }
   }, { rootMargin: "300px" });
 
+  // Touch screens: a line across the middle of the screen. The short wait lets a fast scroll pass by.
+  const middle = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      const c = cards.find(c => c.el === e.target); clearTimeout(c.wait);
+      if (e.isIntersecting) c.wait = setTimeout(go, 140, c, 1); else go(c, 0);
+    }
+  }, { rootMargin: "-50% 0px -49% 0px" });
+  const touch = matchMedia("(hover: none), (pointer: coarse)").matches;
+
   for (const c of cards) {
+    if (touch) middle.observe(c.el);
     c.el.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") go(c, 1); });
-    c.el.addEventListener("pointerleave", () => go(c, 0));
+    c.el.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") go(c, 0); });
     c.el.addEventListener("focus", () => { if (c.el.matches(":focus-visible")) go(c, 1); });
     c.el.addEventListener("blur", () => go(c, 0));
     near.observe(c.el);

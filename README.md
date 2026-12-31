@@ -34,4 +34,4 @@ The coalescence gallery (`/coalescence/`) is generated from the
 [coalescence](https://github.com/nicofraternali/coalescence) repo: its
 `scripts/build_gallery.py` writes `_coalescence/*.md` and `assets/coalescence/*.webp`.
 Project order and descriptions live in `_data/coalescence.yml`. Pieces with an `iso` entry
-turn into an isometric solid on hover (`assets/js/iso.js`).
+turn into an isometric solid on hover, or while scrolling on a phone (`assets/js/iso.js`).
