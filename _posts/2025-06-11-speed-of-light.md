@@ -26,11 +26,35 @@ for comparison, the blink of an eye lasts between 0.1 and 0.4 seconds, the light
 
 What's cool about the universe is how things are mind-blowing and thought provoking wherever you look. Start by zooming out from Earth, quickly you'll realize how ant-like we are to the vastness of space
 
-{% include figure.html src="/assets/images/earth-moon.png" alt="Earth and Moon drawn to scale with the distance between them" caption="Earth and Moon to scale, 384 400 km apart." width="2500" height="1250" %}
+<figure class="uq lt" data-km="384400" data-target="the Moon">
+  <svg viewBox="0 0 600 150" role="img" aria-label="Earth and the Moon, and a pulse of light going back and forth between them in real time">
+    <line class="lt-way" x1="75" y1="75" x2="574" y2="75"/>
+    <text class="lt-note" x="324" y="58" text-anchor="middle">384 400 km</text>
+    <image href="{{ '/assets/images/earth.svg' | relative_url }}" x="6.0" y="41.0" width="68.0" height="68.0"/>
+    <image href="{{ '/assets/images/moon.svg' | relative_url }}" x="575.5" y="65.7" width="18.5" height="18.5"/>
+    <text class="lt-name" x="40" y="132" text-anchor="middle">Earth</text>
+    <text class="lt-name" x="594" y="132" text-anchor="end">Moon</text>
+    <g transform="translate(75 75)"><g class="lt-pulse"><path class="lt-tail" d="M-34 0L0 -2.4V2.4Z"/><circle r="3.5"/></g></g>
+  </svg>
+  <p class="uq-readout">1.28 s each way</p>
+  <figcaption>Earth and the Moon, to scale with each other but drawn four times too big for the distance. The light goes back and forth in real time.</figcaption>
+</figure>
 
 The average distance between the Earth and the Moon is $$384\,400\ \mathrm{km}$$, light takes ~1.28 seconds to do this small trip, but let's go a little bit further
 
-{% include figure.html src="/assets/images/earth-mars.png" alt="Earth and Mars drawn to scale with the distance between them" caption="Earth and Mars to scale, at their average distance." width="2500" height="1250" %}
+<figure class="uq lt" data-km="225000000" data-target="Mars">
+  <svg viewBox="0 0 600 150" role="img" aria-label="Earth and Mars, and a pulse of light that takes 12.5 minutes to go from one to the other, in real time">
+    <line class="lt-way" x1="75" y1="75" x2="557" y2="75"/>
+    <text class="lt-note" x="316" y="58" text-anchor="middle">225 000 000 km</text>
+    <image href="{{ '/assets/images/earth.svg' | relative_url }}" x="6.0" y="41.0" width="68.0" height="68.0"/>
+    <image href="{{ '/assets/images/mars.svg' | relative_url }}" x="557.8" y="56.9" width="36.2" height="36.2"/>
+    <text class="lt-name" x="40" y="132" text-anchor="middle">Earth</text>
+    <text class="lt-name" x="594" y="132" text-anchor="end">Mars</text>
+    <g transform="translate(75 75)"><g class="lt-pulse"><path class="lt-tail" d="M-34 0L0 -2.4V2.4Z"/><circle r="3.5"/></g></g>
+  </svg>
+  <p class="uq-readout">12 min 30 s each way</p>
+  <figcaption>The same Earth, and Mars at its average distance. This light also travels in real time: it left when you got here and it needs 12 and a half minutes to arrive, so keep reading and come back to check on it.</figcaption>
+</figure>
 
 Now we are talking, a whopping 12.5 minutes for light to cover the distance. 
 
@@ -54,3 +78,5 @@ Ad Astra per Aspera!
 </figure>
 
 ---
+
+<script src="{{ '/assets/js/light-travel.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>

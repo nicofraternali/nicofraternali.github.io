@@ -521,3 +521,20 @@ details.params {
     font-size: 0.93em;
   }
 }
+
+// A light pulse going back and forth over a distance to scale (assets/js/light-travel.js).
+.lt {
+  .lt-way { stroke: var(--muted); stroke-width: 1; opacity: 0.6; }
+  .lt-name { fill: var(--heading); font-size: 12px; }
+  .lt-note { fill: var(--muted); font-size: 11px; }
+
+  .lt-pulse { fill: var(--accent); visibility: hidden; }
+  .lt-pulse circle { stroke: var(--bg); stroke-width: 1; }
+  .lt-tail { opacity: 0.55; }
+  &.lt-on .lt-pulse { visibility: visible; }
+
+  @media (max-width: 520px) {
+    .lt-name { font-size: 20px; }
+    .lt-note { font-size: 18px; }
+  }
+}
