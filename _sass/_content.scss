@@ -180,6 +180,34 @@ table {
   a:hover img {
     outline-color: var(--accent);
   }
+
+  // The same piece as an isometric solid (assets/js/iso.js). The canvas is 1.3 times
+  // the image and centered on it, so the solid has room to turn.
+  a[data-iso] {
+    position: relative;
+  }
+
+  canvas {
+    position: absolute;
+    top: 0;
+    left: -15%;
+    width: 130%;
+    margin-top: -15%;
+    aspect-ratio: 1;
+    visibility: hidden;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .is-solid {
+    canvas {
+      visibility: visible;
+    }
+
+    img {
+      opacity: 0;
+    }
+  }
 }
 
 .piece {

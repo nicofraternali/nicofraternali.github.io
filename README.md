@@ -33,4 +33,5 @@ with SGP4. Their TLEs come from CelesTrak: `ruby scripts/fetch_tle.rb` refreshes
 The coalescence gallery (`/coalescence/`) is generated from the
 [coalescence](https://github.com/nicofraternali/coalescence) repo: its
 `scripts/build_gallery.py` writes `_coalescence/*.md` and `assets/coalescence/*.webp`.
-Project order and descriptions live in `_data/coalescence.yml`.
+Project order and descriptions live in `_data/coalescence.yml`. Pieces with an `iso` entry
+turn into an isometric solid on hover (`assets/js/iso.js`).
