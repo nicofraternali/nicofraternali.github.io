@@ -31,6 +31,9 @@ params:
   res_scale: 3.0
 iso:
   form: ribbon
+  width: 0.48
+  depth: 1.5
+  fit: 0.72
   bg: '#FDFFFC'
   bands:
   - '#003049'
@@ -40,9 +43,6 @@ iso:
   - '#EAE2B7'
   - '#FCBF49'
   - '#F77F00'
-  width: 0.48
-  depth: 1.5
-  fit: 0.72
   physics:
     duration_s: 10.0
     dt_s: 0.002

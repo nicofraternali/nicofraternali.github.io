@@ -16,7 +16,7 @@ void main(){
   vec2 xy = aP.xy + aQ * uSpread;
   vec3 p = vec3(xy, (aP.z - uMid) * uG);
   gl_Position = vec4(dot(p, uR) * uK, dot(p, uU) * uK, dot(p, uD) * .25, 1);
-  vN = aN; vC = aC; vUv = vec2(xy.x + 1., 1. - xy.y) * .5;
+  vN = aN; vC = aC; vUv = vec2(aP.x + 1., 1. - aP.y) * .5;
   vS = uSun * vec4(vec3(xy, aP.z * uG) + aN * .006 * uSide, 1);
 }`;
   // Color, light and shadow all fade in with uT. Alpha 1 in aC means "take the artwork's pixel".
@@ -40,7 +40,8 @@ void main(){
   const A = .84;          // half-side of the tilings' active grid (margin_ratio 0.08)
   const VIEW = 1.3;       // canvas side relative to the card; .gallery canvas in the CSS must match
   const SHADOW = 1536;    // shadow map side
-  const SUN = [-.34, -.72, 1.05].map((v, i, a) => v / Math.hypot(...a));
+  const unit = v => v.map(x => x / Math.hypot(...v));
+  const SUN = unit([-.34, -.72, 1.05]), LAMP = unit([-.3, .75, .9]);   // lying pieces; upright ones, lit from above
 
   // ---- color ----------------------------------------------------------------------------------
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -94,18 +95,26 @@ void main(){
   }
 
   // Extruded: every line runs straight down to a base in the background's color; so do the holes.
+  // Neighboring holes share one trench: like the artwork, there is no wall between them.
   function extruded(p) {
     const g = mesh(), { n, s, bit, rooms, xy } = maze(p), D = p.depth, line = solid(p.line), bg = solid(p.bg), w = p.width * s / 2, q = w * Math.SQRT1_2;
+    const taken = new Set(rooms.map(String)), room = (r, c) => taken.has(r + "," + c);
     g.plate(-D, bg, bg);
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-      const [x, y] = xy(r, c), up = bit(r, c), d = up ? 1 : -1, [ax, ay, bx, by] = up ? [x, y - s, x + s, y] : [x, y, x + s, y - s];
+      const [x, y] = xy(r, c), up = bit(r, c), d = up ? 1 : -1;
+      if (up ? room(r, c) && room(r + 1, c + 1) : room(r, c + 1) && room(r + 1, c)) continue;
+      const [ax, ay, bx, by] = up ? [x, y - s, x + s, y] : [x, y, x + s, y - s];
       g.prism([[ax - q + d * q, ay - d * q - q], [bx + q + d * q, by + d * q - q], [bx + q - d * q, by + d * q + q], [ax - q - d * q, ay - d * q + q]], -D, 0, ART, line);
     }
     const [mouth, deep] = p.bore.map(solid), k = s - w * Math.SQRT2 - .002;       // just inside the walls
     for (const [r, c] of rooms) {
-      const [x, y] = xy(r, c), t = [[x, y - k], [x + k, y], [x, y + k], [x - k, y]];
+      const [x, y] = xy(r, c), t = [[x, y - k], [x + k, y], [x, y + k], [x - k, y]], next = [room(r + 1, c + 1), room(r - 1, c + 1), room(r - 1, c - 1), room(r + 1, c - 1)];
       t.forEach((u, i) => {
-        const v = t[(i + 1) % 4], N = [(2 * x - u[0] - v[0]) / k * Math.SQRT1_2, (2 * y - u[1] - v[1]) / k * Math.SQRT1_2, 0];
+        if (next[i]) return;
+        let v = t[(i + 1) % 4]; const e = (v[0] - u[0]) * w / k, f = (v[1] - u[1]) * w / k;   // reach the middle of a shared side
+        if (next[(i + 3) % 4]) u = [u[0] - e, u[1] - f];
+        if (next[(i + 1) % 4]) v = [v[0] + e, v[1] + f];
+        const N = [-f / w * Math.SQRT1_2, e / w * Math.SQRT1_2, 0];
         const o = g.C.length; g.quad([...u, 0], [...v, 0], [...v, -p.fade], [...u, -p.fade], N, mouth);
         for (let j = 8; j < 16; j++) g.C[o + j] = deep[j % 4];
         g.quad([...u, -p.fade], [...v, -p.fade], [...v, -D], [...u, -D], N, deep);
@@ -143,7 +152,9 @@ void main(){
   // trajectory it carries an infinitesimal nudge, renormalized at every step (Benettin's method):
   // D = where the nudge has pushed the bob, S = log of how much it has been amplified.
   function simulate(p) {
-    const { m1_kg: m1, m2_kg: m2, l1_m: l1, l2_m: l2, damping: c, dt_s: h, g: G } = p, n = Math.round(p.duration_s / h), eps = 1e-6;
+    const frames = "max_points" in p, eps = 1e-6;                  // pieces from before the SI rewrite: pixels, one step per frame
+    const [m1, m2, l1, l2, n] = frames ? [p.m1, p.m2, p.r1 * p.res_scale, p.r2 * p.res_scale, p.max_points - 1] : [p.m1_kg, p.m2_kg, p.l1_m, p.l2_m, Math.round(p.duration_s / p.dt_s)];
+    const { damping: c, dt_s: h, g: G } = p;
     const X = new Float64Array(2 * n + 2), D = new Float64Array(2 * n + 2), S = new Float64Array(n + 1);
     const der = ([a, b, u, v]) => {
       const C = Math.cos(a - b), s = Math.sin(a - b), M = (m1 + m2) * l1 * l1, B = m2 * l1 * l2 * C, E = m2 * l2 * l2, Q = M * E - B * B;
@@ -151,7 +162,13 @@ void main(){
       return [u, v, (f1 * E - B * f2) / Q, (M * f2 - B * f1) / Q];
     };
     const add = (s, k, h) => s.map((v, i) => v + h * k[i]);
-    const step = s => { const a = der(s), b = der(add(s, a, h / 2)), c = der(add(s, b, h / 2)), d = der(add(s, c, h)); return s.map((v, j) => v + h / 6 * (a[j] + 2 * b[j] + 2 * c[j] + d[j])); };
+    const euler = ([a, b, u, v]) => {
+      const d = a - b, C = Math.cos(d), s = Math.sin(d), Q = 2 * m1 + m2 - m2 * Math.cos(2 * d);
+      const du = (-G * (2 * m1 + m2) * Math.sin(a) - m2 * G * Math.sin(a - 2 * b) - 2 * s * m2 * (v * v * l2 + u * u * l1 * C)) / (l1 * Q);
+      const dv = 2 * s * (u * u * l1 * (m1 + m2) + G * (m1 + m2) * Math.cos(a) + v * v * l2 * m2 * C) / (l2 * Q);
+      return [a + u + du, b + v + dv, (u + du) * c, (v + dv) * c];
+    };
+    const step = frames ? euler : s => { const a = der(s), b = der(add(s, a, h / 2)), c = der(add(s, b, h / 2)), d = der(add(s, c, h)); return s.map((v, j) => v + h / 6 * (a[j] + 2 * b[j] + 2 * c[j] + d[j])); };
     let s = [p.a1_init, p.a2_init, 0, 0], u = [Math.SQRT1_2, Math.SQRT1_2, 0, 0], L = 0;
     for (let i = 0; i <= n; i++) {
       const [s1, c1, s2, c2] = [Math.sin(s[0]), Math.cos(s[0]), Math.sin(s[1]), Math.cos(s[1])], w = Math.hypot(u[0], u[1]) || 1;
@@ -160,16 +177,16 @@ void main(){
       const t = step(add(s, u, eps)); s = step(s); u = t.map((v, j) => (v - s[j]) / eps);
       const k = Math.hypot(...u); L += Math.log(k); u = u.map(v => v / k);
     }
-    return { X, D, S };
+    return { X, D, S, k: (frames ? 1 : p.pixels_per_meter) / 900, every: frames ? 1 : 5 };
   }
 
   // Ribbon: the artwork is one trajectory and time lifts it off the page. The ribbon around it is its
   // sensitivity: it turns with the nudge and widens as chaos accumulates.
   function ribbon(p) {
-    const g = mesh(), q = p.physics, { X, D, S } = simulate(q), step = 5, M = Math.floor((S.length - 1) / step), k = q.pixels_per_meter / 900, top = Math.max(...S), B = p.bands.length;
+    const g = mesh(), { X, D, S, k, every } = simulate(p.physics), M = Math.floor((S.length - 1) / every), top = Math.max(...S), B = p.bands.length;
     g.plate(0, ART, solid(p.bg)); g.Q = new Array(g.P.length / 3 * 2).fill(0);
     let run = 0; const wide = S.map(v => run = Math.max(run * .9995, v / top));   // growth so far, never negative
-    const at = (e, i) => { const j = i * step, w = p.width * wide[j] * e; return [(X[2 * j] + w * D[2 * j]) * k, .15 - (X[2 * j + 1] + w * D[2 * j + 1]) * k, .01 + p.depth * i / M]; };
+    const at = (e, i) => { const j = i * every, w = p.width * wide[j] * e; return [(X[2 * j] + w * D[2 * j]) * k, .15 - (X[2 * j + 1] + w * D[2 * j + 1]) * k, .01 + p.depth * i / M]; };
     for (let b = 0; b < B; b++) for (let i = 0; i <= M; i++) {
       const o = g.P.length / 3, c = at(0, i), across = minus(at(1, i), at(-1, i));
       for (const e of [2 * b / B - 1, 2 * (b + 1) / B - 1]) {
@@ -181,7 +198,41 @@ void main(){
     g.mid = p.depth / 2; g.sheet = true; return g;
   }
 
-  const FORMS = { extruded, folded, ribbon };
+  // Timeline: the artwork stands upright and the solve runs away from it, left to right. Every cell
+  // floats at the step that solved it; a cause always comes before its effect, so all edges run forward.
+  function timeline(p) {
+    const g = mesh(), n = 9, s = 2 * A / n, cells = p.cells.split(" "), last = cells.length - 1, causes = p.causes.split(";").map(c => c ? c.split(",").map(Number) : []), starts = new Set(p.starts);
+    const pos = i => [-A + (+cells[i][1] + .5) * s, A - (+cells[i][0] + .5) * s, .06 + (p.depth - .06) * i / last];
+    const tone = i => { const t = i / last * (p.steps.length - 1), k = Math.min(p.steps.length - 2, t | 0), a = hex(p.steps[k]), b = hex(p.steps[k + 1]); return [...a.map((v, j) => v + (b[j] - v) * (t - k)), 0]; };
+    // Same node size as the sketch: how many cells eventually depended on this one.
+    const after = cells.map(() => new Set());
+    for (let i = last; i >= 0; i--) for (const c of causes[i]) { after[c].add(i); after[i].forEach(j => after[c].add(j)); }
+    const most = Math.max(...after.map(a => a.size)) || 1, radius = i => .16 * s * (1 + .5 * Math.sqrt(after[i].size / most));
+    g.plate(0, [...hex(p.bg), p.print], solid(p.bg));             // the drawing stays behind as a faint print
+    g.Q = []; const grow = (from, x, y) => { for (let i = from * 3; i < g.P.length; i += 3) g.Q.push((g.P[i] - x) * p.grow, (g.P[i + 1] - y) * p.grow); };   // nodes swell as they leave the page
+    for (let i = 0; i < g.P.length / 3; i++) g.Q.push(0, 0);
+    cells.forEach((_, i) => {
+      const [x, y, z] = pos(i), r = radius(i), half = r * Math.sqrt(Math.PI) / 2, c = half * .75, col = tone(i), ring = [], T = .012;
+      for (let k = 0; k < 28; k++) {                              // a circle, or a rounded square of the same area where the solve started
+        const a = (k + .5) / 28 * 2 * Math.PI, C = Math.cos(a), S = Math.sin(a);
+        ring.push(starts.has(i) ? [x + Math.sign(C) * c + C * half * .25, y + Math.sign(S) * c + S * half * .25] : [x + r * C, y + r * S]);
+      }
+      const o = g.P.length / 3; for (const q of ring) { g.P.push(...q, z + T); g.N.push(0, 0, 1); g.C.push(...ART); }
+      for (let k = 2; k < ring.length; k++) g.I.push(o, o + k - 1, o + k);
+      ring.forEach((a, k) => { const b = ring[(k + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; g.quad([...a, z - T], [...b, z - T], [...b, z + T], [...a, z + T], [(b[1] - a[1]) / l, (a[0] - b[0]) / l, 0], col); });
+      grow(o, x, y);
+      for (const j of causes[i]) {                                // edges take the color of the moment they leave from
+        const a = pos(j), l = Math.hypot(x - a[0], y - a[1]), k = 1 - r / l, b = [a[0] + (x - a[0]) * k, a[1] + (y - a[1]) * k, z], d = minus(b, a);
+        const w = p.width / 2, u = [-(y - a[1]) / l * w, (x - a[0]) / l * w, 0], v = cross(d, u).map(q => q / Math.hypot(...d)), from = tone(j);
+        const e = [[u, v], [v, u.map(q => -q)], [u.map(q => -q), v.map(q => -q)], [v.map(q => -q), u]], add = (q, t) => q.map((m, h) => m + t[h]);
+        for (const [m, h] of e) g.quad(add(a, m), add(b, m), add(b, h), add(a, h), add(m, h).map(q => q / w * Math.SQRT1_2), from);
+      }
+      while (g.Q.length < g.P.length / 3 * 2) g.Q.push(0, 0);
+    });
+    g.mid = p.depth / 2; g.upright = true; return g;
+  }
+
+  const FORMS = { extruded, folded, ribbon, timeline };
 
   // ---- renderer -------------------------------------------------------------------------------
   function renderer() {
@@ -193,13 +244,16 @@ void main(){
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.warn(gl.getProgramInfoLog(pr)); return null; }
     gl.useProgram(pr);
     const loc = {}, U = n => loc[n] ??= gl.getUniformLocation(pr, n), f = (n, v) => gl.uniform1f(U(n), v);
-    gl.uniform1i(U("uImg"), 0); gl.uniform1i(U("uShadow"), 1); gl.uniform3fv(U("uSunDir"), SUN); gl.enable(gl.DEPTH_TEST);
+    gl.uniform1i(U("uImg"), 0); gl.uniform1i(U("uShadow"), 1); gl.enable(gl.DEPTH_TEST);
     const camera = (r, u, d, k, g, mid) => { gl.uniform3fv(U("uR"), r); gl.uniform3fv(U("uU"), u); gl.uniform3fv(U("uD"), d); f("uK", k); f("uG", g); f("uMid", mid); };
 
-    // The light's own camera (right, up, forward) and the matrix from plate to shadow-map coordinates.
-    const D = SUN.map(v => -v), rl = Math.hypot(D[0], D[1]), R = [D[1] / rl, -D[0] / rl, 0], Up = cross(R, D), reach = .55;
-    const row = (v, k) => v.map(x => x * k * .5), a = row(R, reach), b = row(Up, reach), d = row(D, .25);
-    gl.uniformMatrix4fv(U("uSun"), false, [a[0], b[0], d[0], 0, a[1], b[1], d[1], 0, a[2], b[2], d[2], 0, .5, .5, .5, 1]);
+    // A light's own camera (right, up, forward) and the matrix from plate to shadow-map coordinates.
+    function light(dir, reach) {
+      const D = dir.map(v => -v), rl = Math.hypot(D[0], D[1]), R = [D[1] / rl, -D[0] / rl, 0], Up = cross(R, D);
+      const row = (v, k) => v.map(x => x * k * .5), a = row(R, reach), b = row(Up, reach), d = row(D, .25);
+      return { dir, reach, R, Up, D, map: [a[0], b[0], d[0], 0, a[1], b[1], d[1], 0, a[2], b[2], d[2], 0, .5, .5, .5, 1] };
+    }
+    const sun = light(SUN, .55), lamp = light(LAMP, .38);
     const depthTexture = n => {
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, n, n);
       for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
@@ -210,7 +264,7 @@ void main(){
 
     function load(c) {
       const g = FORMS[c.piece.form](c.piece);
-      Object.assign(c, { count: g.I.length, mid: g.mid, sheet: +!!g.sheet, fold: +!!g.fold, vao: gl.createVertexArray(), tex: gl.createTexture() });
+      Object.assign(c, { count: g.I.length, mid: g.mid, sheet: +!!g.sheet, fold: +!!g.fold, upright: !!g.upright, vao: gl.createVertexArray(), tex: gl.createTexture() });
       gl.bindVertexArray(c.vao);
       [[g.P, Float32Array, gl.FLOAT, 3], [g.N, Float32Array, gl.FLOAT, 3], [g.C, Uint8Array, gl.UNSIGNED_BYTE, 4], [g.Q, Float32Array, gl.FLOAT, 2]].forEach(([data, T, type, size], i) => {
         if (!data) return;
@@ -233,18 +287,22 @@ void main(){
       if (!px) return;
       if (cv.width !== big) cv.width = cv.height = big;
       if (c.out.width !== px) c.out.width = c.out.height = px;
-      const az = mix(0, Math.PI / 4, s), el = mix(Math.PI / 2, Math.atan(Math.SQRT1_2), s), [ca, sa, ce, se] = [Math.cos(az), Math.sin(az), Math.cos(el), Math.sin(el)];
+      // Both views end in true isometry: lying pieces turn on the table, upright ones like a door, so that
+      // their third dimension points to the right.
+      const iso = Math.atan(Math.SQRT1_2), az = mix(0, Math.PI / 4, s), el = c.upright ? mix(0, iso, s) : mix(Math.PI / 2, iso, s), [ca, sa, ce, se] = [Math.cos(az), Math.sin(az), Math.cos(el), Math.sin(el)];
+      const eye = c.upright ? [[ca, 0, sa], [sa * se, ce, -ca * se], [sa * ce, -se, -ca * ce]] : [[ca, sa, 0], [-sa * se, ca * se, ce], [-sa * ce, ca * ce, -se]], lit = c.upright ? lamp : sun;
+      gl.uniform3fv(U("uSunDir"), lit.dir); gl.uniformMatrix4fv(U("uSun"), false, lit.map);
       const g = Math.max(.02, smooth(.05, 1, s)), map = moving ? shadowLow : shadow, side = moving ? SHADOW / 2 : SHADOW;
       gl.bindVertexArray(c.vao); gl.uniform3fv(U("uBg"), hex(c.piece.bg).map(v => v / 255));
       f("uSpread", smooth(.1, 1, s)); f("uSheet", c.sheet); f("uFold", c.fold); f("uSide", 1 - c.sheet);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, none);
       // Shadows are redrawn with every frame, so they grow together with the solid.
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, map, 0);
-      gl.viewport(0, 0, side, side); gl.clear(gl.DEPTH_BUFFER_BIT); camera(R, Up, D, reach, g, 0);
+      gl.viewport(0, 0, side, side); gl.clear(gl.DEPTH_BUFFER_BIT); camera(lit.R, lit.Up, lit.D, lit.reach, g, 0);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.drawElements(gl.TRIANGLES, c.count, gl.UNSIGNED_INT, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, map);
       gl.viewport(0, 0, big, big); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      camera([ca, sa, 0], [-sa * se, ca * se, ce], [-sa * ce, ca * ce, -se], mix(1, c.piece.fit, s) / VIEW, g, c.mid); f("uT", smooth(0, .75, s));
+      camera(...eye, mix(1, c.piece.fit, s) / VIEW, g, c.mid); f("uT", smooth(0, .75, s));
       gl.drawElements(gl.TRIANGLES, c.count, gl.UNSIGNED_INT, 0);
       const x = c.out.getContext("2d"); x.clearRect(0, 0, px, px); x.imageSmoothingQuality = "high"; x.drawImage(cv, 0, 0, px, px);
     }
@@ -275,8 +333,10 @@ void main(){
   }
   function go(c, goal) { c.goal = goal; if (c.ready && !raf) { last = performance.now() - 16; raf = requestAnimationFrame(tick); } }
 
+  let turn = Promise.resolve();                                   // one card at a time, so the page never stalls
   async function prepare(c) {
     await c.img.decode();
+    await (turn = turn.then(() => new Promise(r => setTimeout(r, 30))));
     if (view === undefined) {
       view = renderer();
       // If the GPU drops the context, every card goes back to its plain image.

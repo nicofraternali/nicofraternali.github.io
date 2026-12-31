@@ -12,10 +12,21 @@ height: 1600
 commit: 624e6b7
 dirty: true
 source: curated/tiling_squares/tiling_squares_12345_20260501_160328.png
-reproduce: uv run python projects/tiling_squares/sketch.py --seed 12345 --theme SWISS
-  --save-and-exit
+reproduce: uv run python projects/tiling_squares/sketch.py --seed 12345 --theme SWISS --save-and-exit
 params:
   L: 4
   margin_ratio: 0.08
   hi_res_size: 2400
+iso:
+  form: folded
+  reach: 7
+  bands: 6
+  depth: 0.24
+  fit: 0.77
+  bg: '#E5E5E5'
+  tint:
+  - '#BDBDBD'
+  - '#E5E5E5'
+  - '#FF4400'
+  grid: '1011011010110010100000110110100001010010100010011000100011011000101001001001110100010100001000001001101100001101000111001000011001101000101111111111011001000000110110111011010000101100000111000100110100001001011101011011101111010010000010011101001010100001'
 ---
