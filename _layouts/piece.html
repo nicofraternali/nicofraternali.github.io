@@ -8,9 +8,11 @@ layout: default
   <h1>{{ page.title | downcase }}</h1>
 
   <figure class="piece-image">
-    <a href="{{ page.image | relative_url }}">
-      <img src="{{ page.image | relative_url }}" alt="{{ page.title }}" width="{{ page.width }}" height="{{ page.height }}" decoding="async" />
-    </a>
+    <div class="piece-stage"{% if page.iso %} data-iso="{{ page.iso | jsonify | escape }}"{% endif %}>
+      <a href="{{ page.image | relative_url }}">
+        <img src="{{ page.image | relative_url }}" alt="{{ page.title }}" width="{{ page.width }}" height="{{ page.height }}" decoding="async" />
+      </a>
+    </div>
   </figure>
 
   {{ content }}
@@ -54,3 +56,6 @@ uv sync
     <span>{% if next_i < siblings.size %}{% assign s = siblings[next_i] %}<a href="{{ s.url | relative_url }}">{{ s.key }} →</a>{% endif %}</span>
   </nav>
 </article>
+{%- if page.iso %}
+<script src="{{ '/assets/js/iso.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+{%- endif %}

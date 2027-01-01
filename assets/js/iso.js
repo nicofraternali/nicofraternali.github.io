@@ -2,6 +2,7 @@
 // on a touch screen, while its row crosses the middle of the screen (a tap still opens the piece).
 // The solid's top carries the artwork itself, so seen from straight above it IS the image: the
 // motion starts and ends on the exact 2D piece. One hidden WebGL2 canvas draws every card.
+// On a piece's own page the same solid can be turned, moved and zoomed by hand.
 // Pieces opt in with an `iso` entry in their front matter (see scripts/build_gallery.py in the
 // coalescence repo). Without WebGL2 the gallery just stays flat.
 (function () {
@@ -11,12 +12,12 @@
   const VERT = `#version 300 es
 precision highp float;
 in vec3 aP, aN; in vec4 aC; in vec2 aQ;
-uniform vec3 uR, uU, uD; uniform float uG, uK, uMid, uSpread, uSide; uniform mat4 uSun;
+uniform vec3 uR, uU, uD; uniform vec2 uPan; uniform float uG, uK, uMid, uSpread, uSide; uniform mat4 uSun;
 out vec3 vN; out vec4 vC, vS; out vec2 vUv;
 void main(){
   vec2 xy = aP.xy + aQ * uSpread;
   vec3 p = vec3(xy, (aP.z - uMid) * uG);
-  gl_Position = vec4(dot(p, uR) * uK, dot(p, uU) * uK, dot(p, uD) * .25, 1);
+  gl_Position = vec4(dot(p, uR) * uK + uPan.x, dot(p, uU) * uK + uPan.y, dot(p, uD) * .25, 1);
   vN = aN; vC = aC; vUv = vec2(aP.x + 1., 1. - aP.y) * .5;
   vS = uSun * vec4(vec3(xy, aP.z * uG) + aN * .006 * uSide, 1);
 }`;
@@ -41,6 +42,7 @@ void main(){
   const A = .84;          // half-side of the tilings' active grid (margin_ratio 0.08)
   const VIEW = 1.3;       // canvas side relative to the card; .gallery canvas in the CSS must match
   const SHADOW = 1536;    // shadow map side
+  const HOME = { az: Math.PI / 4, el: Math.atan(Math.SQRT1_2), zoom: 1, x: 0, y: 0 };   // true isometry
   const unit = v => v.map(x => x / Math.hypot(...v));
   const SUN = unit([-.34, -.72, 1.05]), LAMP = unit([-.3, .75, .9]);   // lying pieces; upright ones, lit from above
 
@@ -84,8 +86,9 @@ void main(){
         quad([x, y, z0], [X, Y, z0], [X, Y, z1], [x, y, z1], [(Y - y) / l, (x - X) / l, 0], side);
       });
     };
-    const plate = (z, top, side) => prism([[-1, -1], [1, -1], [1, 1], [-1, 1]], z - PLATE, z, top, side);
-    return { P, N, C, I, quad, prism, plate };
+    const plate = (z, top, side) => { under(z - PLATE, side); prism([[-1, -1], [1, -1], [1, 1], [-1, 1]], z - PLATE, z, top, side); };
+    const under = (z, col) => quad([-1, 1, z], [1, 1, z], [1, -1, z], [-1, -1, z], [0, 0, -1], col);
+    return { P, N, C, I, quad, prism, plate, under };
   }
 
   // The tiling's 0/1 grid and its closed diamonds ("rooms", the 1001 pattern), as lattice corners.
@@ -146,7 +149,7 @@ void main(){
       const a = cut[i], b = cut[i + 1];
       skirt([hi, a], [hi, b], [0, -1, 0]); skirt([lo, a], [lo, b], [0, 1, 0]); skirt([a, lo], [b, lo], [-1, 0, 0]); skirt([a, hi], [b, hi], [1, 0, 0]);
     }
-    g.mid = D / 2; g.fold = true; return g;
+    g.under(-PLATE, bg); g.mid = D / 2; g.fold = true; return g;
   }
 
   // Same Lagrangian and RK4 step as projects/pendulum/pendulum_physics.py. Next to the piece's own
@@ -246,7 +249,7 @@ void main(){
     gl.useProgram(pr);
     const loc = {}, U = n => loc[n] ??= gl.getUniformLocation(pr, n), f = (n, v) => gl.uniform1f(U(n), v);
     gl.uniform1i(U("uImg"), 0); gl.uniform1i(U("uShadow"), 1); gl.enable(gl.DEPTH_TEST);
-    const camera = (r, u, d, k, g, mid) => { gl.uniform3fv(U("uR"), r); gl.uniform3fv(U("uU"), u); gl.uniform3fv(U("uD"), d); f("uK", k); f("uG", g); f("uMid", mid); };
+    const camera = (r, u, d, k, g, mid, x = 0, y = 0) => { gl.uniform2f(U("uPan"), x, y); gl.uniform3fv(U("uR"), r); gl.uniform3fv(U("uU"), u); gl.uniform3fv(U("uD"), d); f("uK", k); f("uG", g); f("uMid", mid); };
 
     // A light's own camera (right, up, forward) and the matrix from plate to shadow-map coordinates.
     function light(dir, reach) {
@@ -284,13 +287,13 @@ void main(){
 
     // s: 0 = the flat image, 1 = isometric. Frames in motion are lighter; the resting one is supersampled.
     function draw(c, s, moving) {
-      const px = Math.round(c.img.clientWidth * VIEW * Math.min(devicePixelRatio || 1, 2) / 2) * 2, big = px * (px < 300 || (px < 700 && !moving) ? 2 : 1);
+      const px = Math.round(c.img.clientWidth * c.room * Math.min(devicePixelRatio || 1, 2) / 2) * 2, big = px * (px < 300 || (px < 700 && !moving) ? 2 : 1);
       if (!px) return;
       if (cv.width !== big) cv.width = cv.height = big;
       if (c.out.width !== px) c.out.width = c.out.height = px;
       // Both views end in true isometry: lying pieces turn on the table, upright ones like a door, so that
       // their third dimension points to the right.
-      const iso = Math.atan(Math.SQRT1_2), az = mix(0, Math.PI / 4, s), el = c.upright ? mix(0, iso, s) : mix(Math.PI / 2, iso, s), [ca, sa, ce, se] = [Math.cos(az), Math.sin(az), Math.cos(el), Math.sin(el)];
+      const to = c.cam || HOME, az = mix(0, to.az, s), el = mix(c.upright ? 0 : Math.PI / 2, to.el, s), [ca, sa, ce, se] = [Math.cos(az), Math.sin(az), Math.cos(el), Math.sin(el)];
       const eye = c.upright ? [[ca, 0, sa], [sa * se, ce, -ca * se], [sa * ce, -se, -ca * ce]] : [[ca, sa, 0], [-sa * se, ca * se, ce], [-sa * ce, ca * ce, -se]], lit = c.upright ? lamp : sun;
       gl.uniform3fv(U("uSunDir"), lit.dir); gl.uniformMatrix4fv(U("uSun"), false, lit.map);
       const g = Math.max(.02, smooth(.05, 1, s)), map = moving ? shadowLow : shadow, side = moving ? SHADOW / 2 : SHADOW;
@@ -303,36 +306,36 @@ void main(){
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.drawElements(gl.TRIANGLES, c.count, gl.UNSIGNED_INT, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, map);
       gl.viewport(0, 0, big, big); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      camera(...eye, mix(1, c.piece.fit, s) / VIEW, g, c.mid); f("uT", smooth(0, .75, s));
+      camera(...eye, mix(1 / c.room, c.piece.fit / VIEW * to.zoom, s), g, c.mid, to.x * s, to.y * s); f("uT", smooth(0, .75, s));
       gl.drawElements(gl.TRIANGLES, c.count, gl.UNSIGNED_INT, 0);
       const x = c.out.getContext("2d"); x.clearRect(0, 0, px, px); x.imageSmoothingQuality = "high"; x.drawImage(cv, 0, 0, px, px);
+      if (c.cam) c.out.style.setProperty("--fade", 7 * smooth(.6, 1, s) + "%");   // zoomed in, it dissolves at the edges
     }
     return { cv, gl, load, draw };
   }
 
-  // ---- gallery --------------------------------------------------------------------------------
-  const links = document.querySelectorAll(".gallery a[data-iso]");
-  if (!links.length) return;
-
-  let view, losses = 0;                                                      // created when the first card comes near the screen
-  const still = matchMedia("(prefers-reduced-motion: reduce)"), W = 6.2;
-  const cards = Array.from(links, el => ({ el, img: el.querySelector("img"), piece: JSON.parse(el.dataset.iso), s: 0, v: 0, goal: 0 }));
+  // ---- motion ---------------------------------------------------------------------------------
+  let view, losses = 0;                                                      // created when the first solid is needed
+  const cards = [], still = matchMedia("(prefers-reduced-motion: reduce)"), touch = matchMedia("(hover: none), (pointer: coarse)").matches, W = 6.2;
+  const card = (el, rest) => { const c = { el, img: el.querySelector("img"), piece: JSON.parse(el.dataset.iso), room: VIEW, s: 0, v: 0, goal: 0, ...rest }; cards.push(c); return c; };
 
   // Critically damped spring: leaves and arrives at rest, and can be reversed at any moment.
   let raf = 0, last = 0;
   function tick(now) {
     const h = Math.min(.04, Math.max(.001, (now - last) / 1000)) / 4; last = now; let busy = false;
     for (const c of cards) {
-      if (!c.ready || (c.s === c.goal && !c.v)) continue;
+      if (!c.ready || (c.s === c.goal && !c.v && !c.turning)) continue;
       if (still.matches) { c.s = c.goal; c.v = 0; }
       else for (let i = 0; i < 4; i++) { c.v += (W * W * (c.goal - c.s) - 2 * W * c.v) * h; c.s += c.v * h; }
       if (Math.abs(c.s - c.goal) < .0008 && Math.abs(c.v) < .004) { c.s = c.goal; c.v = 0; } else busy = true;
-      if (c.s > 0) view.draw(c, c.s, c.s !== c.goal);
+      if (c.turning) { c.turning = follow(c, still.matches ? 1 : 1 - Math.exp(-h * 4 * 16)); busy ||= c.turning; }
+      if (c.s > 0) view.draw(c, c.s, c.s !== c.goal || c.turning);
       c.el.classList.toggle("is-solid", c.s > 0);
     }
     raf = busy ? requestAnimationFrame(tick) : 0;
   }
-  function go(c, goal) { c.goal = goal; if (c.ready && !raf) { last = performance.now() - 16; raf = requestAnimationFrame(tick); } }
+  function wake() { if (!raf) { last = performance.now() - 16; raf = requestAnimationFrame(tick); } }
+  function go(c, goal) { c.goal = goal; if (c.ready) wake(); }
 
   let turn = Promise.resolve();                                   // one card at a time, so the page never stalls
   async function prepare(c) {
@@ -345,13 +348,16 @@ void main(){
       // its plain image and is prepared again, unless it keeps happening.
       if (view) view.cv.addEventListener("webglcontextlost", () => {
         view = ++losses < 4 ? undefined : null;
-        for (const c of cards) { if (c.out) c.out.remove(); c.ready = false; c.s = c.v = 0; c.el.classList.remove("is-solid"); near.unobserve(c.el); if (view === undefined) near.observe(c.el); }
+        for (const c of cards) { if (c.out) c.out.remove(); c.ready = false; c.s = c.v = 0; c.el.classList.remove("is-solid"); c.lost(); }
       });
     }
     if (!view) return;
     c.out = document.createElement("canvas"); c.out.setAttribute("aria-hidden", "true"); c.el.append(c.out);
+    if (c.cam) orbit(c);
     view.load(c); c.ready = true; if (c.goal) go(c, 1);
   }
+
+  // ---- gallery --------------------------------------------------------------------------------
   const near = new IntersectionObserver(entries => {
     for (const e of entries) if (e.isIntersecting) { near.unobserve(e.target); prepare(cards.find(c => c.el === e.target)).catch(console.warn); }
   }, { rootMargin: "300px" });
@@ -363,14 +369,93 @@ void main(){
       if (e.isIntersecting) c.wait = setTimeout(go, 140, c, 1); else go(c, 0);
     }
   }, { rootMargin: "-50% 0px -49% 0px" });
-  const touch = matchMedia("(hover: none), (pointer: coarse)").matches;
 
-  for (const c of cards) {
-    if (touch) middle.observe(c.el);
-    c.el.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") go(c, 1); });
-    c.el.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") go(c, 0); });
-    c.el.addEventListener("focus", () => { if (c.el.matches(":focus-visible")) go(c, 1); });
-    c.el.addEventListener("blur", () => go(c, 0));
-    near.observe(c.el);
+  for (const el of document.querySelectorAll(".gallery a[data-iso]")) {
+    const c = card(el, { lost() { near.unobserve(el); if (view === undefined) near.observe(el); } });
+    if (touch) middle.observe(el);
+    el.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") go(c, 1); });
+    el.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") go(c, 0); });
+    el.addEventListener("focus", () => { if (el.matches(":focus-visible")) go(c, 1); });
+    el.addEventListener("blur", () => go(c, 0));
+    near.observe(el);
+  }
+
+  // ---- piece page -----------------------------------------------------------------------------
+  // Same solid, but it can be turned, moved and zoomed: hover with a mouse, tap on a touch screen.
+  // `aim` is where the visitor wants the camera, `cam` is where it is, always catching up.
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  function follow(c, k) {
+    let far = false;
+    for (const q in c.aim) { const d = c.aim[q] - c.cam[q]; if (Math.abs(d) < .0004) c.cam[q] = c.aim[q]; else { c.cam[q] += d * k; far = true; } }
+    return far && k < 1;
+  }
+  function steer(c, change) {
+    if (!c.goal) return;
+    const a = Object.assign(c.aim, change); a.el = clamp(a.el, -Math.PI / 2, Math.PI / 2); a.zoom = clamp(a.zoom, .5, 8);
+    const far = .9 * Math.max(1, a.zoom); a.x = clamp(a.x, -far, far); a.y = clamp(a.y, -far, far);
+    c.turning = true; if (c.ready) wake();
+  }
+  const spin = (c, dx, dy) => steer(c, { az: c.aim.az + (c.piece.form === "timeline" ? dx : -dx) * Math.PI / 2, el: c.aim.el - dy * Math.PI / 2 });
+  // Zoom around a point of the view, which stays under the cursor or between the fingers.
+  const zoom = (c, k, x = 0, y = 0) => { k = clamp(c.aim.zoom * k, .5, 8) / c.aim.zoom; steer(c, { zoom: c.aim.zoom * k, x: x + (c.aim.x - x) * k, y: y + (c.aim.y - y) * k }); };
+  // Opening starts from the isometric view; closing takes the shortest way back to the flat image.
+  function open(c) { if (c.goal) return; if (!c.s) Object.assign(c.cam, HOME); go(c, 1); steer(c, { ...HOME }); }
+  function close(c) { c.cam.az -= Math.round(c.cam.az / (2 * Math.PI)) * 2 * Math.PI; Object.assign(c.aim, c.cam); c.held = false; go(c, 0); }
+
+  function orbit(c) {
+    const { el, out } = c, down = new Map();
+    const at = e => { const r = el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2]; };   // the view spans [-1, 1]
+    let speed = [0, 0], then = 0, path = 0;
+    out.addEventListener("pointerdown", e => { out.setPointerCapture(e.pointerId); if (!down.size) path = 0; down.set(e.pointerId, at(e)); c.held = true; speed = [0, 0]; then = e.timeStamp; });
+    out.addEventListener("pointermove", e => {
+      const was = down.get(e.pointerId); if (!was) return;
+      const p = at(e), dx = p[0] - was[0], dy = p[1] - was[1]; down.set(e.pointerId, p); path += Math.hypot(dx, dy);
+      if (down.size > 1) {
+        const o = [...down].find(([id]) => id !== e.pointerId)[1], gap = q => Math.max(.05, Math.hypot(q[0] - o[0], q[1] - o[1]));
+        steer(c, { x: c.aim.x + dx / 2, y: c.aim.y + dy / 2 }); zoom(c, gap(p) / gap(was), (p[0] + o[0]) / 2, (p[1] + o[1]) / 2); speed = [0, 0]; path = 9;
+      } else if (e.shiftKey || e.buttons & 6) steer(c, { x: c.aim.x + dx, y: c.aim.y + dy });
+      else {
+        spin(c, dx, dy);
+        const t = Math.max(4, e.timeStamp - then), k = Math.min(1, t / 40); speed = [dx, dy].map((d, i) => speed[i] + (d / t - speed[i]) * k);
+      }
+      then = e.timeStamp;
+    });
+    const up = e => {
+      if (!down.delete(e.pointerId) || down.size) return;
+      const p = at(e);
+      if (e.type === "pointerup" && e.pointerType === "touch" && path < .03) close(c);                                   // a second tap flattens it
+      else if (e.pointerType !== "touch" && Math.max(Math.abs(p[0]), Math.abs(p[1])) > 1) close(c);                      // dropped outside
+      else if (e.type === "pointerup" && !still.matches && e.timeStamp - then < 60) spin(c, ...speed.map(v => clamp(v * 80, -.3, .3)));   // a flick keeps turning a little
+      speed = [0, 0];
+    };
+    for (const n of ["pointerup", "pointercancel"]) out.addEventListener(n, up);
+    out.addEventListener("contextmenu", e => e.preventDefault());
+    c.dragging = () => down.size > 0;
+  }
+
+  const stage = document.querySelector(".piece-stage[data-iso]");
+  if (stage) {
+    const c = card(stage, { room: 1, cam: { ...HOME }, aim: { ...HOME }, lost() { c.goal = 0; near.unobserve(stage); if (view === undefined) near.observe(stage); } });
+    let finger = false;
+    stage.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") open(c); });
+    stage.addEventListener("pointerleave", e => { if (e.pointerType !== "touch" && !(c.ready && c.dragging())) close(c); });
+    stage.addEventListener("pointerdown", e => { finger = e.pointerType === "touch"; }, true);
+    stage.addEventListener("click", e => { if (finger && view !== null) { e.preventDefault(); if (e.target !== c.out) open(c); } });
+    // The wheel keeps scrolling the page until the solid has been grabbed once, so nobody gets stuck on it.
+    stage.addEventListener("wheel", e => {
+      if (!c.goal || !c.ready || !(c.held || e.ctrlKey)) return;
+      const r = stage.getBoundingClientRect(); e.preventDefault();
+      zoom(c, Math.exp(-clamp(e.deltaY * (e.deltaMode ? 33 : 1), -150, 150) * (e.ctrlKey ? .01 : .0018)), (e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2);
+    }, { passive: false });
+    stage.addEventListener("focusin", e => { if (e.target.matches(":focus-visible")) open(c); });
+    stage.addEventListener("focusout", () => close(c));
+    stage.addEventListener("keydown", e => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      if (!c.goal || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (d && e.shiftKey) steer(c, { x: c.aim.x + d[0] * .12, y: c.aim.y + d[1] * .12 }); else if (d) spin(c, d[0] * .13, d[1] * .13);
+      else if (e.key === "+" || e.key === "=") zoom(c, 1.2); else if (e.key === "-") zoom(c, 1 / 1.2); else return;
+      e.preventDefault();
+    });
+    near.observe(stage);
   }
 })();

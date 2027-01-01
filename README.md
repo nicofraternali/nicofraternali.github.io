@@ -35,3 +35,5 @@ The coalescence gallery (`/coalescence/`) is generated from the
 `scripts/build_gallery.py` writes `_coalescence/*.md` and `assets/coalescence/*.webp`.
 Project order and descriptions live in `_data/coalescence.yml`. Pieces with an `iso` entry
 turn into an isometric solid on hover, or while scrolling on a phone (`assets/js/iso.js`).
+On the piece's own page the solid can also be handled: drag to rotate, right-drag or shift-drag to
+move, wheel to zoom (after the first drag); on a phone, tap to open and close it, two fingers to move and zoom.
