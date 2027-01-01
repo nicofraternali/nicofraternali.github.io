@@ -55,4 +55,5 @@ iso:
     a2_init: 2.3016687948570516
     g: 9.81
     pixels_per_meter: 271.716497571917
+  zoom: /assets/coalescence/pendulum-1195739164-japan-zoom.webp
 ---

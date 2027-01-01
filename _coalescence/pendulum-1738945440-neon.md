@@ -53,4 +53,5 @@ iso:
     a2_init: 4.567272532286815
     g: 9.81
     pixels_per_meter: 227.72780570890797
+  zoom: /assets/coalescence/pendulum-1738945440-neon-zoom.webp
 ---

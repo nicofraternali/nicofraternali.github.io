@@ -54,4 +54,5 @@ iso:
   - 11
   - 12
   - 13
+  zoom: /assets/coalescence/killer-sudoku-001-hard-zoom.webp
 ---

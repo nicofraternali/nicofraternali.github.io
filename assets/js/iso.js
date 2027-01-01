@@ -25,12 +25,12 @@ void main(){
   const FRAG = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
 in vec3 vN; in vec4 vC, vS; in vec2 vUv;
-uniform sampler2D uImg; uniform sampler2DShadow uShadow; uniform float uT, uSheet, uFold; uniform vec3 uSunDir, uBg;
+uniform sampler2D uImg; uniform sampler2DShadow uShadow; uniform float uT, uSheet, uFold, uSoft; uniform vec3 uSunDir, uBg;
 out vec4 o;
 void main(){
   vec3 art = texture(uImg, vUv, -.5).rgb, n = normalize(vN), c = mix(art, vC.rgb, (1. - vC.a) * smoothstep(0., .3, uT));
   if (uFold > .5 && vC.a > .5) c = mix(art, vC.rgb, uT * (1. - smoothstep(.06, .22, distance(art, uBg))));   // tint the background, keep the drawing
-  float s = 0.; for (int i = 0; i < 9; i++) s += texture(uShadow, vS.xyz + vec3(float(i % 3) - 1., float(i / 3) - 1., 0) * vec3(.0011, .0011, 0)) / 9.;
+  float s = 0.; for (int i = 0; i < 9; i++) s += texture(uShadow, vS.xyz + vec3(float(i % 3) - 1., float(i / 3) - 1., 0) * vec3(uSoft, uSoft, 0)) / 9.;
   if (uSheet > .5 && !gl_FrontFacing) n = -n;
   float side = 1. - smoothstep(.5, .9, n.z);
   float l = mix(1., .64 + .36 * clamp(dot(n, uSunDir) * 1.35 + .1, 0., 1.), side) * mix(.80, 1., s);
@@ -226,7 +226,8 @@ void main(){
       ring.forEach((a, k) => { const b = ring[(k + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; g.quad([...a, z - T], [...b, z - T], [...b, z + T], [...a, z + T], [(b[1] - a[1]) / l, (a[0] - b[0]) / l, 0], col); });
       grow(o, x, y);
       for (const j of causes[i]) {                                // edges take the color of the moment they leave from
-        const a = pos(j), l = Math.hypot(x - a[0], y - a[1]), k = 1 - r / l, b = [a[0] + (x - a[0]) * k, a[1] + (y - a[1]) * k, z], d = minus(b, a);
+        const o = pos(j), l = Math.hypot(x - o[0], y - o[1]), along = (t, z) => [o[0] + (x - o[0]) * t, o[1] + (y - o[1]) * t, z];
+        const a = along(radius(j) * (1 + p.grow) * .86 / l, o[2]), b = along(1 - r / l, z), d = minus(b, a);   // from rim to rim, so no edge crosses its own digit
         const w = p.width / 2, u = [-(y - a[1]) / l * w, (x - a[0]) / l * w, 0], v = cross(d, u).map(q => q / Math.hypot(...d)), from = tone(j);
         const e = [[u, v], [v, u.map(q => -q)], [u.map(q => -q), v.map(q => -q)], [v.map(q => -q), u]], add = (q, t) => q.map((m, h) => m + t[h]);
         for (const [m, h] of e) g.quad(add(a, m), add(b, m), add(b, h), add(a, h), add(m, h).map(q => q / w * Math.SQRT1_2), from);
@@ -264,11 +265,31 @@ void main(){
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); return t;
     };
     gl.activeTexture(gl.TEXTURE1);
+    let fine;                                                      // a finer shadow map, for the piece that can be zoomed
     const none = depthTexture(1), shadow = depthTexture(SHADOW), shadowLow = depthTexture(SHADOW / 2), fb = gl.createFramebuffer();
+
+    // The solid's outermost points, one per direction: enough to know its outline from any side.
+    function rim(g) {
+      const n = g.P.length / 3, out = new Set();
+      for (let i = 0; i < 160; i++) {
+        const z = 1 - (2 * i + 1) / 160, r = Math.sqrt(1 - z * z), a = i * 2.399963, x = r * Math.cos(a), y = r * Math.sin(a); let best = -1e9, at = 0;
+        for (let j = 0; j < n; j++) { const d = x * (g.P[3 * j] + (g.Q ? g.Q[2 * j] : 0)) + y * (g.P[3 * j + 1] + (g.Q ? g.Q[2 * j + 1] : 0)) + z * g.P[3 * j + 2]; if (d > best) { best = d; at = j; } }
+        out.add(at);
+      }
+      return Array.from(out, j => [g.P[3 * j] + (g.Q ? g.Q[2 * j] : 0), g.P[3 * j + 1] + (g.Q ? g.Q[2 * j + 1] : 0), g.P[3 * j + 2] - g.mid]);
+    }
+    const midway = (pts, v) => { let lo = 1e9, hi = -1e9; for (const p of pts) { const d = p[0] * v[0] + p[1] * v[1] + p[2] * v[2]; if (d < lo) lo = d; if (d > hi) hi = d; } return (lo + hi) / 2; };
+
+    // The artwork, and later its larger version when somebody zooms in.
+    function paint(c, image) {
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
+    }
 
     function load(c) {
       const g = FORMS[c.piece.form](c.piece);
       Object.assign(c, { count: g.I.length, mid: g.mid, sheet: +!!g.sheet, fold: +!!g.fold, upright: !!g.upright, vao: gl.createVertexArray(), tex: gl.createTexture() });
+      if (c.cam) c.rim = rim(g);
       gl.bindVertexArray(c.vao);
       [[g.P, Float32Array, gl.FLOAT, 3], [g.N, Float32Array, gl.FLOAT, 3], [g.C, Uint8Array, gl.UNSIGNED_BYTE, 4], [g.Q, Float32Array, gl.FLOAT, 2]].forEach(([data, T, type, size], i) => {
         if (!data) return;
@@ -276,8 +297,7 @@ void main(){
         gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, type, T === Uint8Array, 0, 0);
       });
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(g.I), gl.STATIC_DRAW);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c.img); gl.generateMipmap(gl.TEXTURE_2D);
+      paint(c, c.img);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
       const an = gl.getExtension("EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 8);
@@ -287,7 +307,7 @@ void main(){
 
     // s: 0 = the flat image, 1 = isometric. Frames in motion are lighter; the resting one is supersampled.
     function draw(c, s, moving) {
-      const px = Math.round(c.img.clientWidth * c.room * Math.min(devicePixelRatio || 1, 2) / 2) * 2, big = px * (px < 300 || (px < 700 && !moving) ? 2 : 1);
+      const px = Math.round(c.img.clientWidth * c.room * Math.min(devicePixelRatio || 1, 2) / 2) * 2, big = px * (px < 300 || (px < (c.cam ? 850 : 700) && !moving) ? 2 : 1);
       if (!px) return;
       if (cv.width !== big) cv.width = cv.height = big;
       if (c.out.width !== px) c.out.width = c.out.height = px;
@@ -296,9 +316,11 @@ void main(){
       const to = c.cam || HOME, az = mix(0, to.az, s), el = mix(c.upright ? 0 : Math.PI / 2, to.el, s), [ca, sa, ce, se] = [Math.cos(az), Math.sin(az), Math.cos(el), Math.sin(el)];
       const eye = c.upright ? [[ca, 0, sa], [sa * se, ce, -ca * se], [sa * ce, -se, -ca * ce]] : [[ca, sa, 0], [-sa * se, ca * se, ce], [-sa * ce, ca * ce, -se]], lit = c.upright ? lamp : sun;
       gl.uniform3fv(U("uSunDir"), lit.dir); gl.uniformMatrix4fv(U("uSun"), false, lit.map);
-      const g = Math.max(.02, smooth(.05, 1, s)), map = moving ? shadowLow : shadow, side = moving ? SHADOW / 2 : SHADOW;
+      const g = Math.max(.02, smooth(.05, 1, s)), close = c.cam && !moving && to.zoom > 1.2, side = close ? (touch ? 2048 : 3072) : moving && !(c.cam && to.zoom > 1.2) ? SHADOW / 2 : SHADOW;
+      if (close && !fine) { gl.activeTexture(gl.TEXTURE1); fine = depthTexture(side); }
+      const map = close ? fine : side === SHADOW ? shadow : shadowLow;
       gl.bindVertexArray(c.vao); gl.uniform3fv(U("uBg"), hex(c.piece.bg).map(v => v / 255));
-      f("uSpread", smooth(.1, 1, s)); f("uSheet", c.sheet); f("uFold", c.fold); f("uSide", 1 - c.sheet);
+      f("uSpread", smooth(.1, 1, s)); f("uSheet", c.sheet); f("uFold", c.fold); f("uSoft", .0011 / Math.sqrt(Math.max(1, to.zoom))); f("uSide", 1 - c.sheet);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, none);
       // Shadows are redrawn with every frame, so they grow together with the solid.
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, map, 0);
@@ -306,12 +328,14 @@ void main(){
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.drawElements(gl.TRIANGLES, c.count, gl.UNSIGNED_INT, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, map);
       gl.viewport(0, 0, big, big); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      camera(...eye, mix(1 / c.room, c.piece.fit / VIEW * to.zoom, s), g, c.mid, to.x * s, to.y * s); f("uT", smooth(0, .75, s));
+      // By hand, the solid stays centered in its square whichever way it is turned.
+      const k = mix(1 / c.room, c.piece.fit / VIEW * to.zoom, s), [cx, cy] = c.rim ? [midway(c.rim, eye[0]), midway(c.rim, eye[1])] : [0, 0];
+      camera(...eye, k, g, c.mid, (to.x - cx * k) * s, (to.y - cy * k) * s); f("uT", smooth(0, .75, s));
       gl.drawElements(gl.TRIANGLES, c.count, gl.UNSIGNED_INT, 0);
       const x = c.out.getContext("2d"); x.clearRect(0, 0, px, px); x.imageSmoothingQuality = "high"; x.drawImage(cv, 0, 0, px, px);
       if (c.cam) c.out.style.setProperty("--fade", 7 * smooth(.6, 1, s) + "%");   // zoomed in, it dissolves at the edges
     }
-    return { cv, gl, load, draw };
+    return { cv, gl, load, paint, draw };
   }
 
   // ---- motion ---------------------------------------------------------------------------------
@@ -396,8 +420,19 @@ void main(){
     c.turning = true; if (c.ready) wake();
   }
   const spin = (c, dx, dy) => steer(c, { az: c.aim.az + (c.piece.form === "timeline" ? dx : -dx) * Math.PI / 2, el: c.aim.el - dy * Math.PI / 2 });
-  // Zoom around a point of the view, which stays under the cursor or between the fingers.
-  const zoom = (c, k, x = 0, y = 0) => { k = clamp(c.aim.zoom * k, .5, 8) / c.aim.zoom; steer(c, { zoom: c.aim.zoom * k, x: x + (c.aim.x - x) * k, y: y + (c.aim.y - y) * k }); };
+  const zoom = (c, k) => { k = clamp(c.aim.zoom * k, .5, 8) / c.aim.zoom; steer(c, { zoom: c.aim.zoom * k, x: c.aim.x * k, y: c.aim.y * k }); if (c.aim.zoom > 1.15) sharpen(c); };   // around the center
+  // Swap in the 4096 px artwork the first time someone zooms in.
+  async function sharpen(c) {
+    if (!c.piece.zoom || c.sharp || !c.ready) return;
+    c.sharp = true;
+    const tex = c.tex, n = Math.min(touch ? 3072 : 4096, view.gl.getParameter(view.gl.MAX_TEXTURE_SIZE));
+    try {
+      const reply = await fetch(c.piece.zoom); if (!reply.ok) throw new Error(c.piece.zoom + " " + reply.status);
+      const image = await createImageBitmap(await reply.blob(), { resizeWidth: n, resizeHeight: n, resizeQuality: "high" });
+      if (c.ready && c.tex === tex) { view.paint(c, image); c.turning = true; wake(); }
+      image.close();
+    } catch (e) { console.warn(e); }                             // the normal image stays
+  }
   // Opening starts from the isometric view; closing takes the shortest way back to the flat image.
   function open(c) { if (c.goal) return; if (!c.s) Object.assign(c.cam, HOME); go(c, 1); steer(c, { ...HOME }); }
   function close(c) { c.cam.az -= Math.round(c.cam.az / (2 * Math.PI)) * 2 * Math.PI; Object.assign(c.aim, c.cam); c.held = false; go(c, 0); }
@@ -412,7 +447,7 @@ void main(){
       const p = at(e), dx = p[0] - was[0], dy = p[1] - was[1]; down.set(e.pointerId, p); path += Math.hypot(dx, dy);
       if (down.size > 1) {
         const o = [...down].find(([id]) => id !== e.pointerId)[1], gap = q => Math.max(.05, Math.hypot(q[0] - o[0], q[1] - o[1]));
-        steer(c, { x: c.aim.x + dx / 2, y: c.aim.y + dy / 2 }); zoom(c, gap(p) / gap(was), (p[0] + o[0]) / 2, (p[1] + o[1]) / 2); speed = [0, 0]; path = 9;
+        steer(c, { x: c.aim.x + dx / 2, y: c.aim.y + dy / 2 }); zoom(c, gap(p) / gap(was)); speed = [0, 0]; path = 9;
       } else if (e.shiftKey || e.buttons & 6) steer(c, { x: c.aim.x + dx, y: c.aim.y + dy });
       else {
         spin(c, dx, dy);
@@ -435,7 +470,7 @@ void main(){
 
   const stage = document.querySelector(".piece-stage[data-iso]");
   if (stage) {
-    const c = card(stage, { room: 1, cam: { ...HOME }, aim: { ...HOME }, lost() { c.goal = 0; near.unobserve(stage); if (view === undefined) near.observe(stage); } });
+    const c = card(stage, { room: 1, cam: { ...HOME }, aim: { ...HOME }, lost() { c.goal = 0; c.sharp = false; near.unobserve(stage); if (view === undefined) near.observe(stage); } });
     let finger = false;
     stage.addEventListener("pointerenter", e => { if (e.pointerType !== "touch") open(c); });
     stage.addEventListener("pointerleave", e => { if (e.pointerType !== "touch" && !(c.ready && c.dragging())) close(c); });
@@ -444,8 +479,7 @@ void main(){
     // The wheel keeps scrolling the page until the solid has been grabbed once, so nobody gets stuck on it.
     stage.addEventListener("wheel", e => {
       if (!c.goal || !c.ready || !(c.held || e.ctrlKey)) return;
-      const r = stage.getBoundingClientRect(); e.preventDefault();
-      zoom(c, Math.exp(-clamp(e.deltaY * (e.deltaMode ? 33 : 1), -150, 150) * (e.ctrlKey ? .01 : .0018)), (e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2);
+      e.preventDefault(); zoom(c, Math.exp(-clamp(e.deltaY * (e.deltaMode ? 33 : 1), -150, 150) * (e.ctrlKey ? .01 : .0018)));
     }, { passive: false });
     stage.addEventListener("focusin", e => { if (e.target.matches(":focus-visible")) open(c); });
     stage.addEventListener("focusout", () => close(c));
